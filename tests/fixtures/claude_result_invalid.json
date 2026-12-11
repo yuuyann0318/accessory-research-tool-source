@@ -1,0 +1,16 @@
+{
+  "type": "result",
+  "subtype": "success",
+  "is_error": false,
+  "duration_ms": 5900,
+  "session_id": "00000000-0000-0000-0000-000000000003",
+  "total_cost_usd": 0.0177,
+  "result": "判定しました",
+  "structured_output": {
+    "is_tiffany": true,
+    "line": "open-heart",
+    "confidence": 130,
+    "category": "necklace",
+    "reason": "confidence がスキーマの範囲外（minimum/maximum は強制されないため Python 側で弾く）"
+  }
+}

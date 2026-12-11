@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": 403,
+    "status": "PERMISSION_DENIED",
+    "message": "Method doesn't allow unregistered callers. API key not valid."
+  }
+}

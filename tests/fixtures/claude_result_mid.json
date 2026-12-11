@@ -1,0 +1,16 @@
+{
+  "type": "result",
+  "subtype": "success",
+  "is_error": false,
+  "duration_ms": 7400,
+  "session_id": "00000000-0000-0000-0000-000000000001",
+  "total_cost_usd": 0.0288,
+  "result": "判定しました",
+  "structured_output": {
+    "is_tiffany": true,
+    "line": "open-heart",
+    "confidence": 75,
+    "category": "necklace",
+    "reason": "ハート型だが角度が浅く、見本との一致にやや自信がない"
+  }
+}

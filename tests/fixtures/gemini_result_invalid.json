@@ -1,0 +1,22 @@
+{
+  "candidates": [
+    {
+      "content": {
+        "role": "model",
+        "parts": [
+          {
+            "text": "{\"is_tiffany\": true, \"line\": \"open-heart\", \"confidence\": 150, \"category\": \"necklace\", \"reason\": \"confidence がスキーマの範囲外。Python 側で弾く\"}"
+          }
+        ]
+      },
+      "finishReason": "STOP",
+      "index": 0
+    }
+  ],
+  "usageMetadata": {
+    "promptTokenCount": 1234,
+    "candidatesTokenCount": 61,
+    "totalTokenCount": 1295
+  },
+  "modelVersion": "gemini-3.5-flash"
+}

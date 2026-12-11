@@ -1,0 +1,22 @@
+{
+  "candidates": [
+    {
+      "content": {
+        "role": "model",
+        "parts": [
+          {
+            "text": "{\"is_tiffany\": true, \"line\": \"open-heart\", \"confidence\": 88, \"category\": \"necklace\", \"reason\": \"中央が開いたハート型で、見本のオープンハートと輪郭が一致する\"}"
+          }
+        ]
+      },
+      "finishReason": "STOP",
+      "index": 0
+    }
+  ],
+  "usageMetadata": {
+    "promptTokenCount": 1234,
+    "candidatesTokenCount": 61,
+    "totalTokenCount": 1295
+  },
+  "modelVersion": "gemini-3.5-flash"
+}

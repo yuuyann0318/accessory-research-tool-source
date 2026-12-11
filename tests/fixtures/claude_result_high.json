@@ -1,0 +1,17 @@
+{
+  "type": "result",
+  "subtype": "success",
+  "is_error": false,
+  "duration_ms": 8213,
+  "num_turns": 3,
+  "session_id": "00000000-0000-0000-0000-000000000000",
+  "total_cost_usd": 0.0312,
+  "result": "判定しました",
+  "structured_output": {
+    "is_tiffany": true,
+    "line": "open-heart",
+    "confidence": 92,
+    "category": "necklace",
+    "reason": "中央が開いたハート型で、見本のオープンハートと輪郭が一致している"
+  }
+}

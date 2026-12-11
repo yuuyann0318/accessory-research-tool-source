@@ -1,0 +1,16 @@
+{
+  "type": "result",
+  "subtype": "success",
+  "is_error": false,
+  "duration_ms": 6100,
+  "session_id": "00000000-0000-0000-0000-000000000002",
+  "total_cost_usd": 0.0201,
+  "result": "判定しました",
+  "structured_output": {
+    "is_tiffany": false,
+    "line": "none",
+    "confidence": 20,
+    "category": "other",
+    "reason": "候補のどの形とも一致せず、ティファニーとは判断できない"
+  }
+}
