@@ -113,6 +113,7 @@ class IndexHtmlTest(unittest.TestCase):
     # ── 今の画面から引き継ぐもの（002 の 3.8） ──
     def test_mobile_data_switch(self):
         self.assertIn('const MOBILE=window.matchMedia("(max-width:640px)").matches;', self.js)
+        self.assertNotIn("max-width:600px", self.html)   # スマホの境目は 640px にそろえる
         self.assertIn('const DATA_URL=MOBILE?"data.mobile.json":"data.json";', self.js)
         self.assertIn("スマホは新着1,500件から表示", self.js)
 
@@ -131,7 +132,7 @@ class IndexHtmlTest(unittest.TestCase):
 
     def test_timers_warning_and_load_error(self):
         self.assertIn("setInterval(()=>{if(!document.hidden&&DATA)tickRemaining();},30000);", self.js)
-        self.assertIn("setInterval(()=>{if(!document.hidden&&DATA)refresh();},600000);", self.js)
+        self.assertIn("setInterval(()=>{if(!document.hidden)refresh();},600000);", self.js)
         self.assertIn("esc(DATA.warning)", self.js)
         self.assertIn("データを読み込めませんでした。ページを開き直してください。", self.js)
         self.assertIn("fmtTime(DATA.generated_at)", self.js)
@@ -165,9 +166,25 @@ class IndexHtmlTest(unittest.TestCase):
     def test_reload_keeps_old_data_on_bad_data(self):
         self.assertIn("catch(err){DATA=keep[0];ITEMS=keep[1];BYID=keep[2];throw err;}", self.js)
 
+    def test_load_failure_retries(self):
+        # 最初の読み込みに失敗しても、10分ごとに読み直して直る（今の画面と同じ）
+        self.assertIn("setInterval(()=>{if(!document.hidden)refresh();},600000);", self.js)
+
+    def test_no_contact_guidance_yet(self):
+        # 相談窓口の案内は、窓口を確かめるまで出さない（仕様書002のあとでやること）
+        for word in ("LINEで", "個別相談"):
+            self.assertNotIn(word, self.html, word)
+
+    def test_detail_cost_is_blank_when_shipping_unknown(self):
+        self.assertIn('calcForm("c",sell,o._total==null||o._ship==null?"":o._total,"1000")', self.js)
+
+    def test_search_keeps_current_tab(self):
+        self.assertIn("Object.assign(S,BLANK,{lines:[],cond:S.cond},p);", self.js)
+
     def test_no_names_in_comments(self):
         # 公開されるファイルに、人や他社の名前を含む作業メモを残さない
-        for word in ("さんFB", "ZOZO", "ゾゾ"):
+        # 人の名前に付く「さん」や、作業メモの「FB」が残っていないこと（名前そのものはここにも書かない）
+        for word in ("さん", "FB"):
             self.assertNotIn(word, self.html, word)
 
     # ── 互換性・安全 ──

@@ -114,7 +114,7 @@ body.v-search .bar{max-width:1400px}
 .ptip{position:absolute;top:calc(100% + 8px);right:0;width:140px;padding:7px 9px;background:rgba(80,80,80,.72);color:#fff;font-size:11px;line-height:1.45;border-radius:4px;opacity:0;visibility:hidden;transition:opacity .15s;pointer-events:none}
 .ptip:before{content:"";position:absolute;bottom:100%;right:11px;border:6px solid transparent;border-bottom-color:rgba(80,80,80,.72)}
 .plens:hover .ptip,.plens:focus .ptip{opacity:1;visibility:visible}
-.cb{padding:8px 0 0;display:flex;flex-direction:column;gap:1px}
+.cb{padding:8px 0 0;display:flex;flex-direction:column;gap:1px;flex:1 1 auto}
 .cbt{display:flex;align-items:flex-start;gap:6px}
 .cbn{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
 .cb .ln2{font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -133,7 +133,7 @@ body.v-search .bar{max-width:1400px}
 .sig-img{background:#e8f3fb;color:#1769aa}
 .sig-imgmid{background:#f3f3f6;color:#76767e}
 .sig-warn{background:#fff0f0;color:var(--hot);font-weight:700}
-.cacts{display:grid;grid-template-columns:1fr 1.4fr;gap:6px;margin-top:8px}
+.cacts{display:grid;grid-template-columns:1fr 1.4fr;gap:6px;margin-top:auto;padding-top:8px}   /* 横に並んだカードで、ボタンの高さをそろえる */
 .cacts a{display:flex;align-items:center;justify-content:center;height:32px;font-size:12px;font-weight:700;text-decoration:none;border:1px solid #ccc;background:#fff}
 .cacts a.cbid{background:var(--accent);border-color:var(--accent);color:#fff}
 .cacts a:hover{opacity:.8}
@@ -311,7 +311,7 @@ footer button{border:0;background:none;color:var(--link);cursor:pointer;font-siz
   .dlg{grid-template-columns:minmax(0,1fr)}
   .dlg .ph{position:relative;padding-top:0;height:32vh}
 }
-@media(max-width:600px){
+@media(max-width:640px){
   .bar{padding:8px 12px;gap:10px}
   .logo{font-size:15px}
   .sbox{max-width:none}
@@ -512,7 +512,7 @@ function card(o){
     <div class="ph">${photo(o)}${bl.length?`<div class="badges">${bl.join("")}</div>`:""}${lu?`<a class="plens" href="${esc(safeUrl(lu))}" target="_blank" rel="noopener" aria-label="画像と似た商品を検索">${LENS_SVG}<span class="ptip" aria-hidden="true">画像と似た商品を検索</span></a>`:""}</div>
     <div class="cb"><div class="cbt"><div class="cbn"><div class="ln2">${esc(lineName(o))}</div><div class="tt">${esc(cleanTitle(o.title))}</div></div>${favBtn(o)}</div>
     <div class="pr">¥${yen(o._total)}<small>${shipText(o)}</small></div>
-    ${pfText(o)}<div class="rm ${r.hr?"soon":""}" data-rem>${esc(r.t)}・入札${esc(String(o.bids==null?0:o.bids))}</div>${judgeSig(o)}
+    ${pfText(o)}<div class="rm ${r.hr?"soon":""}" data-rem>${esc(r.t?r.t+"・":"")}入札${esc(String(o.bids==null?0:o.bids))}</div>${judgeSig(o)}
     <div class="cacts"><a href="${esc(safeUrl(yUrl(o)))}" target="_blank" rel="noopener">ヤフオク</a><a class="cbid" href="${esc(safeUrl(aucUrl(o)))}" target="_blank" rel="noopener">入札予約</a></div></div></div>`;
 }
 function warnBar(){return DATA&&DATA.warning?`<div class="warnbar">⚠ ${esc(DATA.warning)}</div>`:"";}
@@ -747,7 +747,7 @@ function renderGuide(){
     <div class="step"><h3>入札を予約する</h3><p>カードか詳しい画面の「入札予約」を押すと、オークファンの画面に移ります。そこで上限の金額を入れて予約します。</p></div>
     <div class="step"><h3>気になるものを残す</h3><p>カードの ☆ で商品を、「ラインから探す」の ☆ でラインをお気に入りにできます。お気に入りは、この端末のブラウザに保存されます。</p></div>
   </div>
-  <div class="cautions"><b>気をつけること</b><br>・リングは号数で相場が大きく変わります。分からなければ必ず相談してください。<br>・相場より極端に安いものは、片耳・付属品なし・本物でない可能性があります。<br>・画像判定は出品画像からのAI推定です。真贋は保証しません。<br>・困ったら個別相談のLINEで聞いてください。</div></section>`;
+  <div class="cautions"><b>気をつけること</b><br>・リングは号数で相場が大きく変わります。分からなければ必ず相談してください。<br>・相場より極端に安いものは、片耳・付属品なし・本物でない可能性があります。<br>・画像判定は出品画像からのAI推定です。真贋は保証しません。</div></section>`;
 }
 
 /* ── 詳細 ── */
@@ -755,7 +755,7 @@ let OPEN_ID=null;
 function openDetail(id){
   const o=BYID[id]; if(!o)return;
   const r=remain(o), sell=o._range&&!o._unsure?o._range.min:"", lu=lensUrl(o), bl=badgeList(o);
-  const rows=[["相場",o._soba?`${o._soba.price}${o._unsure?`（要確認：${o._unsure}）`:""}`:"なし（自分で確認）"],["状態",o.condition||"不明"],["号数",o.ring_size!=null?`${o.ring_size}号`:""],["出品者",o.is_store?"ストア":"個人"],["即決",o.buynow_price!=null?`¥${yen(o.buynow_price)}`:""],["チェーン",o.aftermarket?"社外品":""],["残り",`${r.t.replace(/^残り/,"")}（入札${o.bids==null?0:o.bids}）`]].filter(x=>x[1]);
+  const rows=[["相場",o._soba?`${o._soba.price}${o._unsure?`（要確認：${o._unsure}）`:""}`:"なし（自分で確認）"],["状態",o.condition||"不明"],["号数",o.ring_size!=null?`${o.ring_size}号`:""],["出品者",o.is_store?"ストア":"個人"],["即決",o.buynow_price!=null?`¥${yen(o.buynow_price)}`:""],["チェーン",o.aftermarket?"社外品":""],["残り",r.t?`${r.t.replace(/^残り/,"")}（入札${o.bids==null?0:o.bids}）`:`入札${o.bids==null?0:o.bids}`]].filter(x=>x[1]);
   $("#dlg").innerHTML=`<button class="x" id="dx" aria-label="閉じる">×</button><div class="ph">${photo(o)}</div>
   <div class="dbody">${bl.length?`<div class="dbadges">${bl.join("")}</div>`:""}<div class="ln2">${esc(lineName(o))}</div><div class="tt">${esc(o.title)}</div>
     <div class="dprow"><div class="pr">¥${yen(o._total)} <small>${o.free_shipping?"送料無料":o._ship!=null?`送料込（${yen(o.current_price)}＋送料${yen(o.postage)}）`:"＋送料未定"}</small></div>${favBtn(o,"dfav")}</div>
@@ -765,8 +765,8 @@ function openDetail(id){
     ${judgeSig(o)}
     ${o._unsure?`<div class="note">相場の当てはめを確認してください（${esc(o._unsure)}）。利益は自分で売値を入れて計算してください。</div>`:""}
     ${o._warn?'<div class="note bad">相場より極端に安い出品です。状態・付属品・本物かどうかを必ず確認してください。</div>':""}
-    <div class="calcbox"><h3>利益計算</h3>${calcForm("c",sell,o._total==null?"":o._total,"1000")}
-      <div class="cap">${sell?"売値は相場の下限を入れています。":""}</div></div></div>`;
+    <div class="calcbox"><h3>利益計算</h3>${calcForm("c",sell,o._total==null||o._ship==null?"":o._total,"1000")}
+      <div class="cap">${sell?"売値は相場の下限を入れています。":""}${o._ship==null?"送料が分からないため、仕入れは送料を足して入れてください。":""}</div></div></div>`;
   tcalc("c"); OPEN_ID=o.id;
   $("#ov").classList.add("open"); lockScroll();
 }
@@ -795,7 +795,7 @@ function goSearch(patch){
   FLQ="";
   let p=Object.assign({},patch||{});
   if("line" in p){p.lines=p.line?[p.line]:[];delete p.line;}
-  Object.assign(S,BLANK,{lines:[]},p);
+  Object.assign(S,BLANK,{lines:[],cond:S.cond},p);
   $("#q").value=S.q||"";
   if(location.hash&&location.hash!=="#"&&location.hash!=="#search")location.hash="search"; else show();
   window.scrollTo(0,0);
@@ -940,7 +940,7 @@ window.addEventListener("hashchange",show);
     lastY=y;
   },{passive:true});
 })();
-(function(){const mq=window.matchMedia("(max-width:600px)"),ph=()=>{$("#q").placeholder=mq.matches?"キーワードで探す":"ライン名・キーワードで探す（例：オープンハート、リング）";};ph();
+(function(){const mq=window.matchMedia("(max-width:640px)"),ph=()=>{$("#q").placeholder=mq.matches?"キーワードで探す":"ライン名・キーワードで探す（例：オープンハート、リング）";};ph();
   try{mq.addEventListener("change",ph);}catch(e){try{mq.addListener(ph);}catch(_){}}})();
 
 /* ── 読み込みと更新 ── */
@@ -951,7 +951,7 @@ function tickRemaining(){
     const o=BYID[c.getAttribute("data-id")]; if(!o)return;
     const r=remain(o);
     if(r.ended&&!c.closest(".mini")){c.parentNode.removeChild(c);return;}
-    const el=c.querySelector("[data-rem]"); if(el){el.textContent=`${r.t}・入札${o.bids==null?0:o.bids}`;el.classList.toggle("soon",r.hr);}
+    const el=c.querySelector("[data-rem]"); if(el){el.textContent=`${r.t?r.t+"・":""}入札${o.bids==null?0:o.bids}`;el.classList.toggle("soon",r.hr);}
   });
 }
 /* 10分ごと：データを読み直す。条件・ページ・開いている詳細は保つ。入力中は、入力欄を離れてから描き直す */
@@ -974,7 +974,7 @@ if(S.q)$("#q").value=S.q;
 show();
 fetchData().then(d=>{DATA=d;prep();}).catch(err=>{DATA=null;LOAD_ERR=true;if(window.console)console.error(err);}).then(show);
 setInterval(()=>{if(!document.hidden&&DATA)tickRemaining();},30000);
-setInterval(()=>{if(!document.hidden&&DATA)refresh();},600000);
+setInterval(()=>{if(!document.hidden)refresh();},600000);   // 最初の読み込みに失敗したときも、ここで読み直す
 })();
 </script>
 </body>

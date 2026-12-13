@@ -47,4 +47,4 @@
 | 番号 | 題名 | 状態 | PR |
 |---|---|---|---|
 | [001](001-spec-workflow-and-deploy-path.md) | 仕様書の運用と、本番への反映経路 | マージ済み | [#1](https://github.com/yuuyann0318/accessory-research-tool-source/pull/1) |
-| [002](002-ui-redesign-port.md) | 画面の作り替え（試作の移植・第1段） | 下書き | [#2](https://github.com/yuuyann0318/accessory-research-tool-source/pull/2) |
+| [002](002-ui-redesign-port.md) | 画面の作り替え（試作の移植・第1段） | 合意済み | [#2](https://github.com/yuuyann0318/accessory-research-tool-source/pull/2) |
