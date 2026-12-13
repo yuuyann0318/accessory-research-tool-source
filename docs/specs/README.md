@@ -47,3 +47,4 @@
 | 番号 | 題名 | 状態 | PR |
 |---|---|---|---|
 | [001](001-spec-workflow-and-deploy-path.md) | 仕様書の運用と、本番への反映経路 | 合意済み | [#1](https://github.com/yuuyann0318/accessory-research-tool-source/pull/1) |
+| [003](003-release-runbook.md) | 「リリースして」の一言で本番に出す手順書 | 下書き | （作成後に記入） |
