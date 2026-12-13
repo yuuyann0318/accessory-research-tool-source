@@ -5,686 +5,977 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
 <title>仕入れリサーチ｜ヤフオク</title>
 <style>
-  :root{
-    --bg:#f3f3f5; --panel:#fff; --ink:#16161a; --sub:#76767e; --line:#e7e7ec; --soft:#f3f3f6;
-    --accent:#16161a; --price:#c0392b; --deal:#0a7d4b; --warn:#d35400;
-    --hot:#e3342f; --target:#e6a800; --r:18px; --htop:120px;
-    --shadow:0 1px 2px rgba(20,20,30,.04),0 10px 30px rgba(20,20,30,.06);
-    --shadow-h:0 6px 14px rgba(20,20,30,.07),0 22px 48px rgba(20,20,30,.12);
-  }
-  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  html{-webkit-text-size-adjust:100%}
-  body{margin:0;background:var(--bg);color:var(--ink);
-    font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;
-    line-height:1.5;-webkit-font-smoothing:antialiased;letter-spacing:.01em}
-  a{color:inherit}
+/* 仕様：docs/specs/002-ui-redesign-port.md
+   白地・灰色のヘッダー帯・左に灰色の絞り込み欄・枠も影もない商品の並び・角を丸めない */
+:root{
+  --bg:#fff; --ink:#2d2d2d; --sub:#8c8c8c; --line:#e5e5e5; --soft:#f8f8f8;
+  --accent:#2d2d2d; --price:#ed293e; --deal:#14a05c; --hot:#ed293e; --link:#23abdd; --warn:#d35400;
+}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:13px/1.6 "Hiragino Kaku Gothic ProN","Hiragino Sans",Meiryo,"Noto Sans JP",sans-serif;-webkit-font-smoothing:antialiased}
+@supports (overflow:clip){body{overflow-x:clip}}
+a{color:inherit}
+button{font-family:inherit;color:inherit}
+[hidden]{display:none!important}
 
-  header{position:sticky;top:0;z-index:30;background:rgba(248,248,250,.84);
-    backdrop-filter:saturate(160%) blur(16px);-webkit-backdrop-filter:saturate(160%) blur(16px);
-    border-bottom:1px solid var(--line)}
-  .bar{max-width:1280px;margin:0 auto;padding:12px 18px;display:flex;align-items:center;gap:12px}
-  .logo{width:38px;height:38px;border-radius:11px;background:var(--accent);color:#fff;display:grid;
-    place-items:center;font-weight:800;font-size:17px;flex:none;box-shadow:0 4px 12px rgba(20,20,30,.22)}
-  .brand h1{margin:0;font-size:16px;font-weight:750}
-  .brand span{font-size:11px;color:var(--sub);letter-spacing:.06em}
-  .spacer{flex:1}
-  .stat{text-align:right;font-size:11px;color:var(--sub);line-height:1.45;white-space:nowrap}
-  .stat b{color:var(--ink);font-size:14px;font-weight:700}
-  .hbtn{appearance:none;border:1px solid var(--line);cursor:pointer;background:var(--panel);color:var(--ink);
-    font-size:12.5px;font-weight:650;padding:9px 13px;border-radius:999px;flex:none;display:inline-flex;
-    align-items:center;gap:6px;transition:.15s;font-family:inherit}
-  .hbtn:hover{border-color:#c8c8cc}
-  .hbtn.on{background:var(--accent);color:#fff;border-color:var(--accent)}
-  .reload{background:var(--accent);color:#fff;border:0}
-  .reload .dot{width:7px;height:7px;border-radius:50%;background:#7CFCB4}
-  .reload.loading .dot{animation:pulse 1s infinite}
-  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(124,252,180,.6)}70%{box-shadow:0 0 0 7px rgba(124,252,180,0)}100%{box-shadow:0 0 0 0 rgba(124,252,180,0)}}
+/* ヘッダー */
+header{position:-webkit-sticky;position:sticky;top:0;z-index:40;background:#efefef}
+.bar{max-width:1240px;margin:0 auto;padding:9px 18px;display:flex;align-items:center;gap:18px}
+body.v-search .bar{max-width:1400px}
+.logo{display:block;text-decoration:none;cursor:pointer;flex:none;font-size:20px;font-weight:700;letter-spacing:.02em;color:var(--ink)}
+.sbox{flex:1;position:relative;max-width:420px}
+.sbox input{width:100%;font:inherit;font-size:13px;border:0;border-radius:0;padding:6px 12px 6px 34px;height:30px;outline:0;background:#fff;-webkit-appearance:none;appearance:none}
+.sbox svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);opacity:.8}
+.sugg{position:absolute;left:0;right:0;top:calc(100% + 6px);background:#fff;border:1px solid var(--line);box-shadow:0 4px 14px rgba(0,0,0,.12);overflow:hidden;display:none;z-index:60}
+.sugg.open{display:block}
+.sugg button{display:flex;width:100%;align-items:center;gap:10px;border:0;background:#fff;padding:9px 12px;text-align:left;cursor:pointer;font-size:13px}
+.sugg button:hover,.sugg button.on{background:var(--soft)}
+.sugg .k{font-size:11px;color:var(--sub);background:var(--soft);padding:2px 7px;flex:none}
+.sugg .c{margin-left:auto;font-size:12px;color:var(--sub);flex:none}
+.sugg .sgh{padding:10px 14px 4px;font-size:11px;color:var(--sub);font-weight:700;border-top:1px solid var(--line)}
+.sugg .sgh:first-child{border-top:0}
+.sugg .hint{padding:9px 14px;font-size:12px;color:var(--sub);border-top:1px solid var(--line)}
+.hbtn{border:0;background:none;padding:4px 0;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;flex:none}
+.hbtn:hover{text-decoration:underline}
+#favTop{margin-left:auto}
+.hwrap{position:relative;flex:none}
+.hamb{width:32px;height:32px;border:0;background:none;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.hamb i{display:block;width:18px;height:2px;background:var(--ink)}
+.hmenu{position:absolute;right:0;top:calc(100% + 8px);background:#fff;border:1px solid var(--line);box-shadow:0 4px 14px rgba(0,0,0,.14);padding:4px 0;display:none;min-width:180px;z-index:70}
+.hmenu.open{display:block}
+.hmenu button{display:block;width:100%;border:0;background:#fff;text-align:left;padding:12px 16px;font-size:13px;cursor:pointer}
+.hmenu button:hover{background:var(--soft)}
+@media(min-width:601px){.hwrap{display:none}}
 
-  .controls{max-width:1280px;margin:0 auto;padding:0 18px}
-  .chips{display:flex;gap:8px;overflow-x:auto;padding:11px 0 4px;scrollbar-width:none}
-  .chips::-webkit-scrollbar{display:none}
-  .chip{flex:none;border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:7px 13px;
-    font-size:12.5px;font-weight:600;cursor:pointer;transition:.15s;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
-  .chip.on{background:var(--accent);color:#fff;border-color:var(--accent)}
-  .chip .n{font-size:11px;font-weight:700;color:var(--sub);background:var(--soft);padding:1px 7px;border-radius:999px;min-width:20px;text-align:center}
-  .chip.on .n{color:#fff;background:rgba(255,255,255,.22)}
+.wrap{max-width:1240px;margin:0 auto;padding:0 18px}
+.warnbar{background:#fff4e5;color:var(--warn);border-left:3px solid var(--warn);padding:8px 12px;font-weight:700;margin:16px 0 0}
+.loaderr{border:1px dashed var(--line);padding:36px;text-align:center;color:var(--sub);margin:30px 0}
 
-  .tools{display:flex;gap:9px;flex-wrap:wrap;padding:8px 0 13px;align-items:center}
-  .fld{display:flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--panel);border-radius:11px;padding:7px 11px;font-size:12px}
-  .fld label{font-size:10px;color:var(--sub);white-space:nowrap}
-  .fld input{border:0;outline:0;background:transparent;font-size:13.5px;font-family:inherit;-moz-appearance:textfield;width:84px}
-  .fld input.num{width:62px;-moz-appearance:textfield}
-  .fld input::-webkit-outer-spin-button,.fld input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
-  .search{flex:1;min-width:150px;position:relative}
-  .search input{width:100%;border:1px solid var(--line);background:var(--panel);border-radius:11px;padding:10px 13px 10px 34px;font-size:13.5px;outline:0;font-family:inherit}
-  .search svg{position:absolute;left:11px;top:50%;transform:translateY(-50%);opacity:.4}
-  .seg{display:flex;border:1px solid var(--line);background:var(--panel);border-radius:11px;padding:3px;gap:2px}
-  .seg button{appearance:none;border:0;background:transparent;font-family:inherit;font-size:11.5px;font-weight:600;color:var(--sub);padding:7px 10px;border-radius:8px;cursor:pointer;transition:.15s;white-space:nowrap}
-  .seg button.on{background:var(--accent);color:#fff}
-  .seg.tiny button{padding:7px 9px}
-  /* PCでは包み要素を無効化し、中の各フィルタを従来どおり .tools の直下に横並び表示 */
-  .detailfilters,.bottombar{display:contents}
-  .sheet-head,.filterbtn,.sheet-backdrop{display:none}
+/* 特集の画面 */
+.sec{margin:48px 0}
+#top>.sec:first-child{margin-top:32px}
+.sec+.sec{border-top:1px solid var(--line);padding-top:40px}
+.sec h2{font-size:20px;font-weight:700;margin:0 0 4px}
+.sec .lead{color:var(--sub);font-size:13px;margin:0 0 14px}
+.sechead{display:flex;align-items:baseline;gap:12px;justify-content:space-between}
+.more{font-size:13px;border:0;background:none;cursor:pointer;color:var(--link);white-space:nowrap}
+.more:after{content:" ›"}
+.more:hover{text-decoration:underline}
+.rail{position:relative}
+.track{display:flex;gap:15px;overflow-x:auto;-webkit-overflow-scrolling:touch;scroll-snap-type:x mandatory;padding:4px 2px 12px}
+.track>.card,.track>.lnwrap{flex:0 0 170px;scroll-snap-align:start}
+.navb{position:absolute;top:70px;width:32px;height:56px;border:1px solid var(--line);background:rgba(255,255,255,.95);cursor:pointer;font-size:16px;z-index:3}
+.navb.prev{left:-12px}.navb.next{right:-12px}
+@media(min-width:1100px){.navb.prev{left:-44px}.navb.next{right:-44px}#top .track>.card,#top .track>.lnwrap{flex-basis:calc((100% - 75px)/6)}}
+.cats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.cat{border:0;background:none;cursor:pointer;text-align:left;padding:0}
+.cat .ph{padding-top:56.25%}
+.cat .t{padding:8px 0 0;display:flex;justify-content:space-between;align-items:baseline}
+.cat b{font-size:16px}.cat span{font-size:12px;color:var(--sub)}
+.rkh{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.rksel{border:0;background:var(--soft);padding:8px 14px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.lpick{position:relative}
+.lmenu{position:absolute;left:0;top:calc(100% + 6px);width:360px;max-width:calc(100vw - 28px);background:#fff;box-shadow:0 6px 20px rgba(0,0,0,.18);border:1px solid var(--line);z-index:30;display:none}
+.lmenu.open{display:block}
+.lmenu input{width:100%;border:0;border-bottom:1px solid var(--line);padding:13px 14px;font:inherit;font-size:16px;outline:0}
+#lnlist{max-height:320px;overflow-y:auto}
+.lmi{display:flex;justify-content:space-between;align-items:baseline;gap:10px;width:100%;border:0;background:#fff;padding:11px 16px;text-align:left;cursor:pointer;font:inherit;font-size:15px}
+.lmi:hover{background:var(--soft)}.lmi.on{background:#ececf0;font-weight:700}
+.lmi small{font-size:12px;color:var(--sub);white-space:nowrap}
 
-  .layout{max-width:1280px;margin:0 auto;padding:4px 18px 44px;display:flex;gap:18px;align-items:flex-start}
-  /* 相場表パネル（左） */
-  .guide{width:288px;flex:none;position:sticky;top:var(--htop);max-height:calc(100vh - var(--htop) - 16px);overflow-y:auto;
-    background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:14px}
-  .guide h2{margin:0 0 4px;font-size:14px;font-weight:750}
-  .guide .gsub{font-size:11px;color:var(--sub);margin-bottom:10px}
-  .gsearch{width:100%;border:1px solid var(--line);border-radius:10px;padding:8px 11px;font-size:13px;outline:0;font-family:inherit;margin-bottom:10px}
-  .gcat{font-size:10px;font-weight:800;letter-spacing:1.5px;color:var(--accent);margin:12px 0 6px;text-transform:uppercase}
-  .gcaution{background:#fff0f0;border-left:3px solid var(--hot);border-radius:0 8px 8px 0;padding:8px 10px;font-size:11.5px;font-weight:700;color:var(--hot);line-height:1.5;margin:6px 0 8px}
-  .grow{display:flex;gap:9px;align-items:center;padding:7px 0;border-top:1px solid var(--line)}
-  .grow img{width:42px;height:42px;border-radius:8px;object-fit:cover;background:#eee;flex:none}
-  .grow .gj{font-size:12px;font-weight:600;line-height:1.3}
-  .grow .gp{font-size:11px;color:var(--price);font-weight:700}
-  .grow .gpt{font-size:10px;color:var(--sub)}
+/* 写真の枠：縦横の比は padding で作る（古い端末でも崩れない） */
+.ph{background:#f2f2f2;position:relative;overflow:hidden;height:0;padding-top:100%}
+.ph>img{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover;display:block}
+.ph .none{position:absolute;top:0;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;color:var(--sub);font-size:12px}
 
-  /* 利益計算パネル（右・PC専用） */
-  .calc{width:284px;flex:none;position:sticky;top:var(--htop);max-height:calc(100vh - var(--htop) - 16px);overflow-y:auto;
-    background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:16px}
-  .calc h2{margin:0 0 3px;font-size:14px;font-weight:750}
-  .csub{font-size:11px;color:var(--sub);margin-bottom:12px;line-height:1.5}
-  .clabel{display:block;font-size:11px;color:var(--sub);font-weight:700;margin:11px 1px 5px}
-  .cinput{display:flex;align-items:center;gap:7px;border:1px solid var(--line);background:var(--soft);
-    border-radius:11px;padding:10px 12px;transition:.15s}
-  .cinput:focus-within{border-color:var(--accent);background:#fff;box-shadow:0 0 0 3px rgba(20,20,30,.06)}
-  .cinput .cy{color:var(--sub);font-weight:800;font-size:14px}
-  .cinput input{border:0;outline:0;width:100%;background:transparent;font-size:16px;font-weight:700;font-family:inherit;-moz-appearance:textfield}
-  .cinput input::-webkit-outer-spin-button,.cinput input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
-  .cresult{margin-top:14px}
-  .cempty{font-size:11.5px;color:var(--sub);text-align:center;line-height:1.6;padding:18px 6px;background:var(--soft);border-radius:12px}
-  .crow{display:flex;justify-content:space-between;align-items:baseline;font-size:12.5px;padding:5px 2px;color:var(--sub)}
-  .crow b{color:var(--ink);font-weight:700}
-  .crow.minus b{color:var(--price)}
-  .cprofit{margin-top:10px;padding:13px 14px;border-radius:13px;background:var(--accent);color:#fff;text-align:center}
-  .cprofit .pl{font-size:11px;opacity:.8;font-weight:600}
-  .cprofit .pv{font-size:26px;font-weight:850;letter-spacing:-.02em;line-height:1.15}
-  .cprofit .pr{font-size:11.5px;font-weight:700;opacity:.92;margin-top:1px}
-  .cprofit.loss{background:var(--price)}
-  .cprofit.loss .pl{opacity:.9}
-  .crev{margin-top:16px;padding-top:14px;border-top:1px dashed var(--line)}
-  .crev .gcat{font-size:10px;font-weight:800;letter-spacing:1.2px;color:var(--accent);margin:0 0 7px}
-  .crevout{margin-top:10px;font-size:12px;color:var(--sub);line-height:1.6;background:var(--soft);border-radius:11px;padding:11px 12px;text-align:center}
-  .crevout.has{color:var(--ink);text-align:left;background:rgba(10,125,75,.08)}
-  .crevout .bigbid{font-size:21px;font-weight:850;color:var(--deal);letter-spacing:-.01em}
-  .cfoot{margin-top:14px;font-size:10px;color:var(--sub);line-height:1.5;text-align:center}
+/* ラインの並び */
+.lnwrap{position:relative;display:flex}
+.lnwrap .favl{position:absolute;top:0;right:0;width:30px;height:30px;border:0;background:rgba(255,255,255,.92);cursor:pointer;z-index:2;font-size:14px}
+.lnwrap .favl.on{color:var(--price)}
+.ln{flex:1;display:flex;flex-direction:column;border:0;background:none;cursor:pointer;text-align:left;padding:0;font:inherit}
+.ln .t{padding:8px 0 0;display:flex;flex-direction:column;gap:2px}
+.ln b{font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ln .lb{font-size:11px;color:var(--sub)}
+.ln .p{font-size:16px;font-weight:700;color:var(--price);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ln .n{font-size:11.5px;color:var(--sub)}
+.favline{border:1px solid var(--line);background:#fff;padding:7px 12px;font-size:12px;cursor:pointer}
+.favline.on{border-color:var(--ink);font-weight:700}
 
-  .main{flex:1;min-width:0}
-  .warn{background:#fff4e5;border:1px solid #f3d2a0;color:#8a5300;border-radius:12px;padding:12px 15px;font-size:13px;font-weight:600;margin:10px 0 4px;line-height:1.5}
-  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:15px;margin-top:10px}
-  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;
-    box-shadow:var(--shadow);display:flex;flex-direction:column;transition:transform .18s,box-shadow .18s;position:relative}
-  .card:hover{transform:translateY(-3px);box-shadow:var(--shadow-h)}
-  .card.hot{border-color:rgba(227,52,47,.5);box-shadow:0 0 0 1px rgba(227,52,47,.35),var(--shadow)}
-  .card.target{border-color:rgba(230,168,0,.65);box-shadow:0 0 0 1px rgba(230,168,0,.5),var(--shadow)}
-  .thumb{position:relative;aspect-ratio:1/1;background:#ededf0;display:block;overflow:hidden}
-  .thumb img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .3s}
-  .card:hover .thumb img{transform:scale(1.04)}
-  .tags{position:absolute;top:8px;left:8px;right:8px;display:flex;gap:5px;flex-wrap:wrap;pointer-events:none}
-  .tg{font-size:10px;font-weight:700;padding:3px 8px;border-radius:999px;backdrop-filter:blur(4px)}
-  .tg-kw{background:rgba(22,22,26,.74);color:#fff}
-  .tg-new{background:#0a7d4b;color:#fff}
-  .tg-end{background:rgba(227,52,47,.92);color:#fff}
-  .tg-store{background:rgba(255,255,255,.92);color:#16161a}
-  .fav{position:absolute;top:8px;right:8px;width:30px;height:30px;border-radius:50%;border:0;cursor:pointer;
-    background:rgba(255,255,255,.86);backdrop-filter:blur(4px);font-size:15px;line-height:30px;text-align:center;transition:.15s;z-index:2}
-  .fav:hover{transform:scale(1.12)}
-  .fav.on{background:#ffe9a8}
-  .body{padding:11px 13px 13px;display:flex;flex-direction:column;gap:7px;flex:1;min-width:0}
-  .ttl{font-size:12.5px;line-height:1.45;font-weight:550;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:36px}
-  .ptot{display:flex;align-items:baseline;gap:5px;flex-wrap:wrap}
-  .ptot .lb{font-size:10px;color:var(--sub)}
-  .ptot .now{font-size:20px;font-weight:800;color:var(--price);letter-spacing:-.01em;line-height:1}
-  .ptot .brk{font-size:10px;color:var(--sub)}
-  .signal{font-size:10.5px;font-weight:700;padding:3px 8px;border-radius:7px;display:inline-block;width:fit-content}
-  .sig-deal{background:rgba(10,125,75,.1);color:var(--deal)}
-  .sig-warn{background:rgba(227,52,47,.1);color:var(--hot)}
-  .sig-soba{background:var(--soft);color:var(--sub);font-weight:600}
-  /* 画像判定（出品画像からのAI推定）。タイトル判定とは色で区別する */
-  .sig-img{background:rgba(88,70,200,.12);color:#4a3bb5}
-  .sig-imgmid{background:rgba(88,70,200,.07);color:#6b63a8;font-weight:600}
-  .pills{display:flex;gap:5px;flex-wrap:wrap}
-  .pill{font-size:10px;font-weight:700;padding:2px 7px;border-radius:6px;background:var(--soft);color:var(--sub)}
-  .pill.size{background:rgba(230,168,0,.16);color:#9a7000}
-  .pill.bigsize{background:var(--target);color:#fff}
-  .pill.sgai{background:rgba(227,52,47,.1);color:var(--hot)}
-  .pill.cond{background:rgba(10,125,75,.1);color:var(--deal)}
-  .meta{display:flex;gap:6px;font-size:11px;color:var(--sub);margin-top:auto;padding-top:8px;border-top:1px solid var(--line)}
-  .meta .m{display:inline-flex;align-items:center;gap:4px;background:var(--soft);padding:4px 8px;border-radius:7px}
-  .meta .m.hot{color:#fff;background:var(--hot)}
-  .acts{display:grid;grid-template-columns:1fr 1.1fr;gap:7px;margin-top:8px}
-  /* 「画像で検索」は全幅の2段目。3列にするとカード幅(約135px)でラベルが折り返す（1460px実測） */
-  .acts .a-lens{grid-column:1 / -1}
-  .acts a{text-align:center;font-size:11.5px;font-weight:700;padding:9px 4px;border-radius:10px;text-decoration:none;transition:.15s}
-  .a-view{background:var(--soft);color:var(--ink)}
-  .a-bid{background:var(--accent);color:#fff}
-  .a-lens{background:rgba(88,70,200,.1);color:#4a3bb5}
-  .a-bid:hover{opacity:.86}
-  .empty{text-align:center;color:var(--sub);padding:60px 20px}
-  .empty .big{font-size:15px;font-weight:600;color:var(--ink);margin-bottom:6px}
-  /* もっと見る（ページング） */
-  .morebtn{display:none;width:100%;margin:18px 0 4px;padding:13px;border:1px solid var(--line);background:var(--panel);
-    color:var(--ink);font-family:inherit;font-size:13.5px;font-weight:700;border-radius:13px;cursor:pointer;transition:.15s;box-shadow:var(--shadow)}
-  .morebtn:hover{border-color:#c8c8cc;background:var(--soft)}
-  /* キーワードチップの開閉トグル（②） */
-  .chips.collapsed{display:none}
-  /* 相場表パネルのPC折りたたみ（③）。スマホはドロワー(open)で制御するため未使用 */
-  .guide.collapsed{display:none}
-  .gnote{font-size:10.5px;color:var(--sub);line-height:1.55;margin:8px 0 2px;
-    background:var(--soft);padding:7px 9px;border-radius:9px}
+/* 商品カード */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:36px 15px}
+.card{position:relative;display:flex;flex-direction:column;text-align:left;cursor:pointer;z-index:0}
+.badges{position:absolute;left:0;bottom:0;z-index:2;display:flex;flex-direction:column;align-items:flex-start;gap:1px}
+.badge{font-size:10px;padding:1px 6px;line-height:16px;color:#fff;opacity:.95}
+.b-new{background:var(--deal)}.b-end{background:var(--hot)}
+.b-size{background:#ffd23f;color:var(--ink);font-weight:700}
+.b-gai{background:#555}.b-cond{background:#8c8c8c}
+.plens{position:absolute;top:6px;right:6px;z-index:3;width:32px;height:32px;border-radius:50%;background:rgba(80,80,80,.72);color:#fff;display:flex;align-items:center;justify-content:center;text-decoration:none}
+.plens:hover{background:rgba(45,45,45,.9)}
+.ptip{position:absolute;top:calc(100% + 8px);right:0;width:140px;padding:7px 9px;background:rgba(80,80,80,.72);color:#fff;font-size:11px;line-height:1.45;border-radius:4px;opacity:0;visibility:hidden;transition:opacity .15s;pointer-events:none}
+.ptip:before{content:"";position:absolute;bottom:100%;right:11px;border:6px solid transparent;border-bottom-color:rgba(80,80,80,.72)}
+.plens:hover .ptip,.plens:focus .ptip{opacity:1;visibility:visible}
+.cb{padding:8px 0 0;display:flex;flex-direction:column;gap:1px}
+.cbt{display:flex;align-items:flex-start;gap:6px}
+.cbn{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.cb .ln2{font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cb .tt{font-size:12px;color:#777;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fav{flex:none;border:0;background:none;cursor:pointer;color:var(--sub);font-size:15px;line-height:1;padding:0;min-width:24px;min-height:24px}
+.fav.on{color:var(--price)}
+.cb .pr{font-size:16px;font-weight:700;margin-top:2px;color:var(--price)}
+.cb .pr small{font-size:10px;font-weight:400;color:var(--sub);margin-left:4px}
+.pf{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pf.plus{display:inline-block;align-self:flex-start;background:#e6f5ec;color:#0d8a4a;font-size:12px;font-weight:700;padding:2px 7px;margin:3px 0 1px;max-width:100%}
+.pf.minus{color:#d32f2f;font-weight:700}
+.pf.none{color:#aaa}
+.cb .rm{font-size:11px;color:var(--sub)}
+.cb .rm.soon{color:var(--hot)}
+.sig{font-size:11px;padding:2px 6px;margin-top:3px;align-self:flex-start;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sig-img{background:#e8f3fb;color:#1769aa}
+.sig-imgmid{background:#f3f3f6;color:#76767e}
+.sig-warn{background:#fff0f0;color:var(--hot);font-weight:700}
+.cacts{display:grid;grid-template-columns:1fr 1.4fr;gap:6px;margin-top:8px}
+.cacts a{display:flex;align-items:center;justify-content:center;height:32px;font-size:12px;font-weight:700;text-decoration:none;border:1px solid #ccc;background:#fff}
+.cacts a.cbid{background:var(--accent);border-color:var(--accent);color:#fff}
+.cacts a:hover{opacity:.8}
+@media (hover:hover){
+  .card:before{content:"";position:absolute;top:-8px;left:-8px;right:-8px;bottom:-10px;background:#fff;box-shadow:0 8px 22px rgba(0,0,0,.14);opacity:0;z-index:-1;pointer-events:none;transition:opacity .2s}
+  .card{transition:transform .2s}
+  .card:hover{z-index:2;transform:translateY(-3px)}
+  .card:hover:before{opacity:1}
+  .track{margin:-8px -8px 0;padding:12px 10px 16px}
+}
+@media (prefers-reduced-motion:reduce){.card,.card:before{transition:none}.card:hover{transform:none}}
 
-  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(10px);background:var(--accent);
-    color:#fff;font-size:13px;font-weight:600;padding:12px 22px;border-radius:999px;box-shadow:var(--shadow-h);opacity:0;pointer-events:none;transition:.28s;z-index:60}
-  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
-  .gclose{display:none}
+/* 検索結果 */
+.res{display:grid;grid-template-columns:200px minmax(0,1fr);gap:40px;margin:32px 0 40px;align-items:start}
+.rpanel{display:none}
+@media(min-width:1100px){
+  #search.wrap{max-width:1400px}
+  .res{grid-template-columns:210px minmax(0,1fr) 280px;gap:32px}
+  .rpanel{display:flex;flex-direction:column;gap:14px;position:-webkit-sticky;position:sticky;top:64px;height:calc(100vh - 80px)}
+  .rpanel>.rbox{flex:none}
+  .rpanel>#rSobaBox{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+  #rSobaBox .rsoba{flex:1 1 auto;min-height:0;overflow-y:auto}
+  .ticons{display:none!important}
+}
+.side{background:var(--soft);padding:4px 14px 18px;position:-webkit-sticky;position:sticky;top:64px;max-height:calc(100vh - 80px);overflow-y:auto}
+.fg{border-bottom:1px solid var(--line);padding:16px 0}
+.fg:last-child{border-bottom:0}
+.fg h3{font-size:16px;font-weight:700;margin:0 0 10px}
+.opts{display:flex;flex-wrap:wrap;gap:4px 14px}
+.opt{border:0;background:none;padding:4px 0;font-size:13px;cursor:pointer}
+.opt:hover{text-decoration:underline}
+.opt.on{font-weight:700;border-bottom:2px solid var(--ink)}
+.fg select,.fg input{width:100%;font:inherit;font-size:13px;border:1px solid #ccc;border-radius:0;padding:6px 8px;background:#fff}
+.rng{display:flex;align-items:center;gap:6px}
+.chk{display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer;padding:5px 0}
+.chk input{width:15px;height:15px;flex:none;accent-color:var(--ink)}
+.gnote{font-size:11px;color:var(--sub);margin-top:8px}
+.flist{max-height:260px;overflow-y:auto;margin-top:4px;border:1px solid var(--line);background:#fff;padding:2px 10px}
+.flist .chk{padding:7px 0;border-bottom:1px solid var(--soft);gap:6px}
+.lnm{flex:1;min-width:0;font-size:12px;line-height:1.35;word-break:keep-all;overflow-wrap:anywhere}
+.lnm small{display:block;font-size:10.5px;color:var(--sub)}
+.lth{position:relative;display:inline-block;flex:none;overflow:hidden;background:#eee}
+.lth img{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover}
+.lth.s{width:28px;height:28px}
+.lth.m{width:44px;height:44px}
+.sobahelp{margin-left:8px;border:0;background:none;padding:0;font-size:12px;font-weight:400;color:var(--link);cursor:pointer}
+.sobahelp:hover{text-decoration:underline}
+.rhead{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:18px}
+.rhead h1{font-size:28px;font-weight:700;line-height:1.4;margin:0}
+.rhead .cnt{font-size:13px}
+.rhead .upd{font-size:12px;color:var(--sub)}
+.rhead .mnote{font-size:11px;color:var(--sub);width:100%}
+.ticons{display:inline-flex;gap:6px}
+.ticon{display:flex;flex-direction:column;align-items:center;gap:2px;border:1px solid #ccc;background:#fff;padding:6px 8px 5px;cursor:pointer;min-width:54px}
+.ticon span{font-size:10px;font-weight:700;line-height:1}
+.ticon[data-tool=calc]{color:#0d7a43;border-color:#a7d9bb;background:#e3f4ea}
+.ticon[data-tool=soba]{color:#b25a12;border-color:#f2c79c;background:#fdeedf}
+.sortw{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700}
+.sortw select{font:inherit;font-size:13px;font-weight:700;border:0;padding:4px 2px;background:none;cursor:pointer}
+.ctabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:0 0 18px}
+.ctab{min-width:130px;padding:12px 18px 11px;margin-bottom:-1px;border:1px solid transparent;border-bottom:0;background:#f5f5f5;color:#999;font-size:15px;font-weight:700;cursor:pointer}
+.ctab small{font-size:11px;font-weight:400;margin-left:4px}
+.ctab.on{background:#fff;color:var(--ink);border-color:var(--line)}
+.act{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.act button{border:1px solid var(--line);background:var(--soft);padding:5px 11px;font-size:12px;cursor:pointer}
+.act .clr{border:0;background:none;color:var(--link)}
+.pager{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:22px 0}
+.pager button{min-width:36px;height:36px;border:1px solid var(--line);background:#fff;cursor:pointer}
+.pager button.on{background:var(--accent);color:#fff;border-color:var(--accent);font-weight:700}
+.empty{border:1px dashed var(--line);padding:36px;text-align:center;color:var(--sub)}
+.fbtn,.sact,.sheethead{display:none}
+.sheetbg{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(10,12,16,.42);z-index:65}
+.sheetbg.open{display:block}
 
-  @media(max-width:900px){
-    .guide{position:fixed;inset:0;top:0;z-index:50;width:100%;max-height:100vh;border-radius:0;transform:translateX(-100%);transition:transform .25s}
-    .guide.open{transform:none}
-    .gclose{display:inline-block;position:absolute;top:12px;right:14px;border:0;background:var(--soft);border-radius:999px;padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer}
-    .calc{display:none}   /* 利益計算はPC専用（スマホは画面が狭いため非表示） */
-  }
-  @media(max-width:560px){
-    /* ══ スマホ最適化（PCには一切影響しない） ══ */
-    /* すりガラスを外す：内側の固定バー/シートの位置基準を画面(viewport)にするため */
-    header{background:rgba(248,248,250,.97);backdrop-filter:none;-webkit-backdrop-filter:none}
+/* 右の欄：利益計算（緑）・相場表（オレンジ） */
+.rbox{background:#fff;border:2px solid #a7d9bb;padding:0 16px 16px}
+.rbox h3{display:flex;align-items:center;gap:8px;margin:0 -16px 12px;padding:9px 16px;background:#e3f4ea;color:#0d7a43;font-size:15px}
+.rbox.rsoba2{border-color:#f2c79c}
+.rbox.rsoba2 h3{background:#fdeedf;color:#b25a12}
+#rCalcHead{cursor:pointer;-webkit-user-select:none;user-select:none;white-space:nowrap}
+#rCalcHead .fold{margin-left:auto;font-size:11.5px;font-weight:400}
+#rCalcBox.folded{padding-bottom:0}
+#rCalcBox.folded #rCalcHead{margin-bottom:0}
+#rCalcBox.folded .tcalc{display:none}
+.tcalc label{display:block;font-size:12.5px;margin:10px 0 4px}
+.tcalc input{width:100%;border:1px solid #ccc;border-radius:0;padding:7px 10px;font:inherit;font-size:16px;font-weight:700;background:#fff}
+.tcalc input::placeholder{font-weight:400;color:#bbb;font-size:13px}
+.cres{margin-top:8px;padding:10px 12px;text-align:center;color:#fff;background:var(--deal)}
+.cres.loss{background:var(--price)}
+.cres b{display:block;font-size:22px}
+.cres.empty{background:#e6f5ec;color:#0d8a4a;padding:8px 10px}
+.cres.empty b{display:inline;font-size:15px;color:#8fc9a8;margin-left:8px}
+.cap{font-size:11px;color:var(--sub)}
+.sbq{width:100%;border:1px solid #ccc;border-radius:0;padding:7px 10px;font:inherit;font-size:14px;margin-bottom:6px}
+.sgc{font-size:12px;font-weight:800;color:var(--sub);margin:14px 0 4px}
+.sgr{display:flex;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.sgr>div{flex:1;min-width:0}
+.sgr b{display:block;font-size:13px}
+.sgr .sp{display:block;color:var(--price);font-weight:700;font-size:13px;margin:1px 0}
+.sgr .pt{font-size:11.5px;color:var(--sub)}
+.caution{background:#fff0f0;border-left:3px solid var(--hot);padding:8px 10px;font-size:12px;font-weight:700;color:var(--hot);margin:6px 0}
+.flash{animation:flash 1.2s ease}
+@keyframes flash{0%,60%{box-shadow:0 0 0 4px rgba(237,41,62,.5)}100%{box-shadow:0 0 0 0 rgba(237,41,62,0)}}
 
-    /* ── 工夫① 検索ヒーロー型ヘッダー ── */
-    .bar{flex-wrap:wrap;gap:8px;padding:11px 14px}
-    .logo{width:31px;height:31px;border-radius:9px;font-size:15px}
-    .brand{flex:1;min-width:0}
-    .brand h1{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-    .brand span{display:none}
-    .spacer{display:none}
-    .reload span.t,.guidebtn span.t,#chipsToggle .t{display:none}
-    .hbtn{flex:none;padding:8px 11px;font-size:13px}
-    .bar .stat{order:5;flex-basis:100%;width:100%;text-align:left;white-space:normal;font-size:11px;line-height:1.45}
-    .bar .stat br{display:none}
-    .bar .stat b{font-size:12px}
-    .controls{padding:0 14px}
-    .tools{padding:8px 0 12px}
-    .search{min-width:0;width:100%}
-    .search input{font-size:16px;padding:13px 14px 13px 40px;border-radius:12px}
-    .search svg{left:14px;width:16px;height:16px}
+/* 相場表・利益計算の小さい画面（狭い画面） */
+.toolp{position:fixed;top:78px;right:18px;width:400px;max-width:calc(100vw - 24px);max-height:calc(100vh - 100px);display:none;flex-direction:column;background:#fff;border:1px solid var(--line);box-shadow:0 4px 18px rgba(0,0,0,.16);z-index:72;overflow:hidden}
+.toolp.open{display:flex}
+.th{display:flex;align-items:center;justify-content:space-between;padding:14px 14px 12px 18px;border-bottom:1px solid var(--line)}
+.toolp[data-kind=calc] .th{background:#e3f4ea;color:#0d7a43}
+.toolp[data-kind=soba] .th{background:#fdeedf;color:#b25a12}
+.th b{font-size:17px}
+.tx{width:38px;height:38px;border:0;background:none;font-size:20px;cursor:pointer}
+.tb{overflow-y:auto;padding:14px 18px 18px}
+.toolbg{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(10,12,16,.42);z-index:71}
+.toolbg.open{display:block}
 
-    /* ── 工夫② 下部バー（並び替え＋⚙絞り込み）＋ せり上がりシート ── */
-    .bottombar{display:flex;gap:8px;align-items:center;
-      position:fixed;left:0;right:0;bottom:0;z-index:45;
-      padding:8px 12px calc(8px + env(safe-area-inset-bottom));
-      background:rgba(248,248,250,.97);border-top:1px solid var(--line);box-shadow:0 -7px 22px rgba(20,20,30,.08)}
-    .filterbtn{display:inline-flex;align-items:center;gap:5px;flex:none;
-      border:0;background:var(--accent);color:#fff;font-family:inherit;font-weight:700;font-size:13px;
-      padding:10px 14px;border-radius:11px;cursor:pointer}
-    .bottombar #segSort{flex:1;overflow-x:auto;scrollbar-width:none}
-    .bottombar #segSort::-webkit-scrollbar{display:none}
-    .bottombar #segSort button{flex:none;padding:9px 11px;font-size:12px}
+/* 詳細 */
+.ov{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(10,12,16,.5);z-index:80;display:none;align-items:center;justify-content:center;padding:20px}
+.ov.open{display:flex}
+.dlg{background:#fff;max-width:880px;width:100%;max-height:calc(100vh - 40px);overflow-y:auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);position:relative;-webkit-overflow-scrolling:touch}
+.dlg .ph{background:#fff;align-self:start;position:-webkit-sticky;position:sticky;top:0}
+.dlg .ph>img{object-fit:contain}
+.dlg .x{position:absolute;top:10px;right:10px;width:40px;height:40px;border:0;background:#fff;font-size:18px;cursor:pointer;z-index:4}
+.dbody{padding:22px 22px 20px;display:flex;flex-direction:column;gap:10px}
+.dbadges{display:flex;flex-wrap:wrap;gap:4px;margin:0 36px 0 0}
+.dbody .ln2{font-size:18px;font-weight:700;padding-right:40px}
+.dbody .tt{font-size:12.5px;color:var(--sub)}
+.dprow{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.dbody .pr{font-size:24px;font-weight:700;color:var(--price)}
+.dbody .pr small{font-size:12px;font-weight:400;color:var(--sub)}
+.dfav{font-size:24px}
+.dacts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.dacts a{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;text-decoration:none;font-weight:700;font-size:13px;padding:10px 6px}
+.dacts a.bid{background:var(--accent);color:#fff}
+.dacts a.sub2{background:#fff;border:1px solid #ccc}
+.dacts a.lens{grid-column:1/-1;background:var(--soft);border:1px solid var(--line)}
+.lensi{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:rgba(80,80,80,.72);color:#fff;flex:none}
+.dtbl{width:100%;border-collapse:collapse;font-size:12px}
+.dtbl th{width:72px;text-align:left;font-weight:400;color:var(--sub);padding:8px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.dtbl td{padding:8px 0;border-bottom:1px solid var(--line)}
+.note{font-size:12px;background:var(--soft);padding:6px 10px}
+.note.bad{color:var(--hot);background:#fff0f0}
+.calcbox{background:var(--soft);padding:14px}
+.calcbox h3{margin:0 0 8px;font-size:14px}
 
-    /* 詳細フィルタ＝下からせり上がるシート */
-    .detailfilters{display:flex;flex-direction:column;gap:11px;
-      position:fixed;left:0;right:0;bottom:0;z-index:55;max-height:82vh;overflow-y:auto;
-      background:var(--panel);border-radius:18px 18px 0 0;
-      padding:8px 16px calc(18px + env(safe-area-inset-bottom));
-      box-shadow:0 -12px 44px rgba(20,20,30,.22);
-      transform:translateY(110%);transition:transform .28s;visibility:hidden}
-    .detailfilters.open{transform:none;visibility:visible}
-    .sheet-head{display:flex;justify-content:space-between;align-items:center;
-      padding:6px 2px 2px;font-size:15px;font-weight:750;
-      position:sticky;top:0;background:var(--panel)}
-    .sheet-close{border:0;background:var(--accent);color:#fff;font-family:inherit;font-weight:700;
-      font-size:13px;padding:8px 16px;border-radius:999px;cursor:pointer}
-    .detailfilters .fld{width:100%;font-size:14px;padding:11px 13px;border-radius:12px}
-    .detailfilters .fld label{font-size:12px;min-width:42px}
-    .detailfilters .fld input{font-size:16px;width:100%;flex:1}
-    .detailfilters .fld input.num{width:100%}
-    .detailfilters .seg{width:100%}
-    .detailfilters .seg.tiny button,.detailfilters .seg button{flex:1;padding:11px 4px;font-size:13px}
-    .sheet-backdrop{display:block;position:fixed;inset:0;z-index:54;background:rgba(10,12,16,.42);
-      opacity:0;pointer-events:none;transition:opacity .28s}
-    .sheet-backdrop.open{opacity:1;pointer-events:auto}
+/* 使い方 */
+.steps{counter-reset:st;display:grid;gap:14px;margin:18px 0}
+.step{border:1px solid var(--line);padding:18px 20px 18px 64px;position:relative}
+.step:before{counter-increment:st;content:counter(st);position:absolute;left:18px;top:18px;width:32px;height:32px;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800}
+.step h3{margin:0 0 4px;font-size:17px}.step p{margin:0;font-size:14px;color:#3a3a42}
+.step .go{margin-top:10px;border:1px solid var(--ink);background:#fff;padding:7px 14px;font-weight:700;cursor:pointer}
+.mini{display:grid;grid-template-columns:170px minmax(0,1fr);gap:16px;align-items:start;margin-top:12px}
+.mini .card{pointer-events:none}
+.mini ul{margin:0;padding-left:18px;font-size:13.5px}
+.cautions{background:#fff8e1;padding:14px 18px;font-size:14px}
 
-    /* 固定バーに隠れないよう余白、トーストも上げる */
-    .layout{padding:4px 14px calc(82px + env(safe-area-inset-bottom))}
-    .toast{bottom:calc(80px + env(safe-area-inset-bottom))}
+body.locked{position:fixed;left:0;right:0;overflow:hidden}
+footer{border-top:1px solid var(--line);margin-top:40px;padding:22px 18px 90px;text-align:center;font-size:12px;color:var(--sub)}
+footer button{border:0;background:none;color:var(--link);cursor:pointer;font-size:12px}
 
-    /* カード：2列・タッチ最適化 */
-    .grid{grid-template-columns:repeat(2,1fr);gap:10px}
-    .ptot .now{font-size:17px}
-    .card:hover{transform:none;box-shadow:var(--shadow)}
-    .card:hover .thumb img{transform:none}
-    .card:active{transform:scale(.99)}
-    .body{padding:10px 11px 12px;gap:6px}
-  }
-  /* ⑥ スマホ(≤640px)は重いすりガラス(backdrop-filter)を全部外して軽量化 */
-  @media(max-width:640px){
-    .tg,.fav{backdrop-filter:none;-webkit-backdrop-filter:none}
-    /* 画面外カードの描画を遅延（スクロール軽量化）。高さ予約でスクロールバー安定 */
-    .card{content-visibility:auto;contain-intrinsic-size:0 300px}
-  }
+@media(max-width:900px){
+  .res{grid-template-columns:minmax(0,1fr)}
+  .side{position:fixed;left:0;right:0;bottom:0;top:auto;z-index:70;max-height:82vh;background:#fff;padding-top:0;transform:translateY(110%);transition:transform .25s;visibility:hidden;box-shadow:0 -12px 40px rgba(20,20,30,.2)}
+  .side.open{transform:none;visibility:visible}
+  .sheethead{display:flex;justify-content:space-between;align-items:center;position:-webkit-sticky;position:sticky;top:0;background:#fff;margin:0 -14px;padding:12px 14px;border-bottom:1px solid var(--line);font-weight:800;font-size:15px;z-index:2}
+  .sheethead button{border:0;background:var(--accent);color:#fff;padding:9px 18px;font-weight:700;cursor:pointer}
+  .fbtn{display:inline-flex;align-items:center;gap:6px;position:fixed;right:14px;bottom:14px;z-index:60;background:#fff;color:var(--ink);border:2px solid var(--ink);box-shadow:0 4px 14px rgba(0,0,0,.28);padding:11px 16px;font-weight:700;font-size:14px;cursor:pointer}
+  #search .pager{margin-bottom:84px}
+  .sact{display:flex;padding:4px 0 12px;border-bottom:1px solid var(--line)}
+  #search .rhead{position:-webkit-sticky;position:sticky;top:var(--hh,48px);z-index:30;background:#fff;margin:0 -14px 12px;padding:10px 14px;transition:transform .25s ease}
+  #search .rhead.stuck{box-shadow:0 1px 0 var(--line)}
+  #search .rhead.hide{transform:translateY(-200%)}
+  .rhead h1{font-size:22px}
+  .cats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .dlg{grid-template-columns:minmax(0,1fr)}
+  .dlg .ph{position:relative;padding-top:0;height:32vh}
+}
+@media(max-width:600px){
+  .bar{padding:8px 12px;gap:10px}
+  .logo{font-size:15px}
+  .sbox{max-width:none}
+  .sbox input{font-size:16px;height:32px}
+  #favTop,#featTop{display:none}
+  .wrap{padding:0 14px}
+  .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 10px}
+  .track>.card,.track>.lnwrap{flex-basis:42%}
+  .navb{display:none}
+  .res{margin-top:16px}
+  .rhead h1{font-size:18px}
+  .sortw{margin-left:0}
+  .ctab{flex:1;min-width:0;font-size:14px;padding:11px 8px 10px}
+  .ov{padding:0;align-items:flex-end}
+  .dlg{max-height:94vh}
+  .mini{grid-template-columns:minmax(0,1fr)}
+  .cacts a{height:36px}
+  .toolp{top:auto;left:0;right:0;bottom:0;width:100%;max-width:none;max-height:85vh}
+}
 </style>
 </head>
 <body>
 <header>
   <div class="bar">
-    <div class="logo">仕</div>
-    <div class="brand"><h1>仕入れリサーチ</h1><span>ヤフオク 自動収集</span></div>
-    <div class="spacer"></div>
-    <button class="hbtn" id="chipsToggle" title="キーワードで絞り込み">🏷<span class="t"> 絞り込み</span></button>
-    <button class="hbtn guidebtn" id="guideBtn">📖<span class="t"> 相場表</span></button>
-    <button class="hbtn" id="favBtn">★<span class="t"> お気に入り</span></button>
-    <div class="stat" id="stat">読み込み中…</div>
-  </div>
-  <div class="controls">
-    <div class="chips" id="chips"></div>
-    <div class="tools">
-      <div class="search">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
-        <input id="fQuery" type="text" placeholder="タイトル内を検索">
-      </div>
-      <div class="detailfilters" id="detailFilters">
-        <div class="sheet-head"><span>絞り込み</span><button class="sheet-close" id="sheetClose">完了</button></div>
-        <div class="fld"><label>除外</label><input id="fExclude" type="text" placeholder="ジャンク 偽物"></div>
-        <div class="fld"><label>総額¥</label><input id="fMin" class="num" type="number" inputmode="numeric" placeholder="下限"><span style="color:var(--sub)">〜</span><input id="fMax" class="num" type="number" inputmode="numeric" placeholder="上限"></div>
-        <div class="fld"><label>号数</label><input id="fSize" class="num" type="number" inputmode="decimal" placeholder="以上"></div>
-        <div class="seg tiny" id="segBuy"><button data-v="" class="on">即決両方</button><button data-v="1">あり</button><button data-v="0">なし</button></div>
-        <div class="seg tiny" id="segStore"><button data-v="" class="on">個人/ストア</button><button data-v="0">個人</button><button data-v="1">ストア</button></div>
-        <div class="seg tiny" id="segImg"><button data-v="" class="on">画像判定すべて</button><button data-v="any">判定あり</button><button data-v="check">要確認</button></div>
-      </div>
-      <div class="bottombar">
-        <button class="filterbtn" id="filterBtn">⚙<span> 絞り込み</span></button>
-        <div class="seg" id="segSort"><button data-sort="new" class="on">新着</button><button data-sort="price_asc">安い</button><button data-sort="price_desc">高い</button><button data-sort="ending">終了間近</button><button data-sort="bids">入札</button></div>
-      </div>
+    <a class="logo" id="home" href="#search">仕入れリサーチ</a>
+    <div class="sbox">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+      <input id="q" type="search" placeholder="ライン名・キーワードで探す（例：オープンハート、リング）" autocomplete="off" aria-label="検索">
+      <div class="sugg" id="sugg"></div>
     </div>
+    <button class="hbtn" id="favTop">★ お気に入り <span id="favN"></span></button>
+    <button class="hbtn" id="featTop">特集から探す</button>
+    <div class="hwrap"><button class="hamb" id="hamb" aria-label="メニュー" aria-haspopup="menu"><i></i><i></i><i></i></button>
+      <div class="hmenu" id="hmenu" role="menu"><button role="menuitem" data-mi="fav">★ お気に入り <span class="cap" id="favN2"></span></button><button role="menuitem" data-mi="feat" id="mFeat">特集から探す</button><button role="menuitem" data-mi="guide">使い方</button></div></div>
   </div>
-  <!-- 絞り込みシートの背景。header(z-index:30で重なり文脈を作る)の内側に置かないと、
-       シート(header内)より前面に来てタッチを横取りし入力できなくなる -->
-  <div class="sheet-backdrop" id="sheetBackdrop"></div>
 </header>
 
-<div class="layout">
-  <aside class="guide" id="guide">
-    <button class="gclose" id="gClose">閉じる</button>
-    <h2>メルカリ相場表</h2>
-    <div class="gsub">Tiffany &amp; Co. 中古相場の目安</div>
-    <div class="gnote" id="imgNote">画像判定は出品画像からのAI推定です。真贋は保証しません。</div>
-    <input class="gsearch" id="gSearch" placeholder="ライン名で検索（例：オープンハート）">
-    <div id="guideList"></div>
-  </aside>
-
-  <main class="main">
-    <div id="warn" class="warn" style="display:none"></div>
-    <div class="grid" id="grid"></div>
-    <button class="morebtn" id="moreBtn"></button>
-    <div class="empty" id="empty" style="display:none"><div class="big">条件に合う商品がありません</div><div>条件をゆるめてみてください</div></div>
-  </main>
-
-  <aside class="calc" id="calc">
-    <h2>🧮 利益計算</h2>
-    <div class="csub">メルカリで売った時の手取り・利益</div>
-    <label class="clabel">売値（メルカリ予想売価）</label>
-    <div class="cinput"><span class="cy">¥</span><input id="cSell" type="number" inputmode="numeric" placeholder="例 12000"></div>
-    <label class="clabel">仕入れ（落札・入札額）</label>
-    <div class="cinput"><span class="cy">¥</span><input id="cCost" type="number" inputmode="numeric" placeholder="例 5000"></div>
-    <div class="cresult" id="cResult">
-      <div class="cempty">売値と仕入れを入力すると<br>利益を計算します</div>
-    </div>
-    <div class="crev">
-      <div class="gcat">目標利益から逆算</div>
-      <label class="clabel">ほしい利益</label>
-      <div class="cinput"><span class="cy">¥</span><input id="cTarget" type="number" inputmode="numeric" placeholder="例 3000"></div>
-      <div class="crevout" id="cRevOut">売値とほしい利益を入れると、<br>仕入れの上限を表示します</div>
-    </div>
-    <div class="cfoot">メルカリ手数料 10％ ＋ 送料 180円 を差し引いて計算</div>
-  </aside>
-</div>
-
-<div class="toast" id="toast"></div>
+<main class="wrap" id="search"></main>
+<main class="wrap" id="top" hidden></main>
+<main class="wrap" id="alllines" hidden></main>
+<main class="wrap" id="guide" hidden></main>
+<footer><button data-view="guide">使い方</button></footer>
+<div class="toolbg" id="toolbg"></div>
+<div class="toolp" id="toolp" role="dialog"><div class="th"><b id="toolT"></b><button class="tx" id="toolX" aria-label="閉じる">×</button></div><div class="tb" id="toolB"></div></div>
+<div class="sheetbg" id="sheetbg"></div>
+<div class="ov" id="ov"><div class="dlg" id="dlg"></div></div>
 
 <script src="price_guide.js"></script>
 <script>
-const $=s=>document.querySelector(s), $$=s=>document.querySelectorAll(s);
-const yen=n=>n==null?"—":n.toLocaleString("ja-JP");
-const shortKw=k=>k.replace(/^ティファニー\s*/,"").trim()||k;
-let state={keyword:"",q:"",exclude:"",min:"",max:"",size:"",buynow:"",store:"",img:"",sort:"new"};
-let favOnly=false, debounce=null, DATA=null;
-// 読み込むデータファイルをデバイスで切替：スマホは新着1,500件の軽量版を読む
+(function(){
+"use strict";
+const $=s=>document.querySelector(s);
+const yen=n=>(n==null?"—":Math.round(n).toLocaleString("ja-JP"));
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function safeUrl(u){return /^https?:\/\//i.test(u||"")?u:"#";}
+const CATS=[["necklace","ネックレス"],["ring","リング"],["bracelet","ブレスレット"],["earring","ピアス"]];
+const CATN={necklace:"ネックレス",ring:"リング",bracelet:"ブレスレット",earring:"ピアス",other:"その他"};
+
+/* ── データ：スマホ（640px以下）は新着1,500件の data.mobile.json、パソコンは data.json ── */
 const MOBILE=window.matchMedia("(max-width:640px)").matches;
 const DATA_URL=MOBILE?"data.mobile.json":"data.json";
-let FAV=JSON.parse(localStorage.getItem("yahoo_fav")||"{}");
-function saveFav(){localStorage.setItem("yahoo_fav",JSON.stringify(FAV));}
+const PER=MOBILE?24:48;
+let DATA=null, ITEMS=[], BYID={}, LOAD_ERR=false;
 
-function fmtTime(iso){if(!iso)return "—";const d=new Date(iso);return d.toLocaleString("ja-JP",{month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"});}
-function esc(s){return (s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
-function safeUrl(u){return /^https?:\/\//i.test(u||"")?u:"#";}
-// 画像URL復元：http始まりならフルURL、そうでなければ 接頭+中間+接尾（軽量化データ用）
-function imgUrl(it){const s=it.image;if(!s)return "";return s.startsWith("http")?s:((DATA.img_pre||"")+s+(DATA.img_suf||""));}
-function isEnding(t){return /^\d+\s*[分秒]/.test(t||"");}
-function allIn(it){const ship=it.free_shipping?0:(it.postage==null?null:it.postage);return {total:it.current_price==null?null:it.current_price+(ship||0), shipKnown:ship!=null, ship};}
-// 残り時間は end_at からブラウザで計算（JSONが古くても正確・終了済みは ended=true）
-function remaining(end_at){
-  if(!end_at) return {text:"", ended:false};
-  const end=end_at*1000; if(isNaN(end)) return {text:"",ended:false};
-  const diff=end-Date.now(); if(diff<=0) return {text:"", ended:true};
-  const mins=Math.floor(diff/60000), d=Math.floor(mins/1440), h=Math.floor((mins%1440)/60), m=mins%60;
-  if(d>0) return {text:`${d}日${h}時間`,ended:false};
-  if(h>0) return {text:`${h}時間${m}分`,ended:false};
-  return {text:`${m}分`,ended:false};
+/* ── 端末に保存するもの（docs/specs/002 の 3.9） ── */
+function load(st,k,d){try{const v=st.getItem(k);return v==null?d:JSON.parse(v);}catch(e){return d;}}
+function store(st,k,v){try{st.setItem(k,JSON.stringify(v));}catch(e){}}
+let FAV=load(localStorage,"yahoo_fav",{}); if(!FAV||typeof FAV!=="object")FAV={};      // 今の画面と同じ保存先・同じ形（出品ID: true）
+let FAVL=load(localStorage,"yahoo_fav_lines",{}); if(!FAVL||typeof FAVL!=="object")FAVL={};
+const saveFav=()=>store(localStorage,"yahoo_fav",FAV);
+const saveFavL=()=>store(localStorage,"yahoo_fav_lines",FAVL);
+
+const SORT_KEYS=["new","ending","price_asc","price_desc","profit","bids"];
+const BLANK={q:"",cat:"",lines:[],min:"",max:"",size:"",buy:"",store:"",cond:"",ex:"",img:"",deal:false,fav:false,favl:false,soon:false,nw:false,sort:"new",page:1};
+const S=Object.assign({},BLANK,load(sessionStorage,"yahoo_search",{}));
+if(!Array.isArray(S.lines))S.lines=[];
+if(SORT_KEYS.indexOf(S.sort)<0)S.sort="new";
+
+/* ── 利益の計算（カード・詳細・右の欄で共通。今の画面と同じ式） ── */
+const FEE_RATE=0.10, SHIP=180;
+function mercari(sell){const fee=Math.floor(sell*FEE_RATE);return {fee:fee,net:sell-fee-SHIP};}
+
+const norm=s=>String(s||"").replace(/[ぁ-ゖ]/g,c=>String.fromCharCode(c.charCodeAt(0)+96)).replace(/[Ａ-Ｚａ-ｚ０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-65248)).toLowerCase().replace(/[\s　]+/g,"");
+const KW2LINE={}; SOBA.forEach(e=>{KW2LINE[e.jp]=e.id;});
+
+/* ── 種類・アクセサリーかどうか（「ピンキーリング」は指輪なので「キーリング」扱いにしない） ── */
+function titleCat(o){
+  const t=(o.title||"").replace(/スターリング/g,"").replace(/(ピン)?キーリング/g,(m,p)=>p?m:"");
+  if(/ピアス|イヤリング|イヤーカフ/.test(t))return "earring";
+  if(/ネックレス|ペンダント|チョーカー/.test(t))return "necklace";
+  if(/ブレスレット|ブレス|バングル/.test(t))return "bracelet";
+  if(/リング|指輪/.test(t))return "ring";
+  return "";
 }
-
-/* ── ヘッダー実高さに合わせてパネル(.guide/.calc)の sticky 位置を調整 ── */
-function fixStickyTop(){
-  const h=document.querySelector("header");
-  if(h) document.documentElement.style.setProperty("--htop",(h.offsetHeight+10)+"px");
+const NOTACC=/キーリング|キーホルダー|キーチェーン|キーリンク|キーケース|コインケース|マグカップ|腕時計|ウォッチ|サングラス|ワイングラス|ペアグラス|ラバー ?ベルト|ベルト ?バンド|スプーン|カトラリー|食器|ブックマーカー|ブックマーク|しおり|栞|マネークリップ|ボールペン|ライター|置物|マドラー|ブローチ|マーカー|ゴルフ|スカーフ|空箱|箱のみ|ポスター|財布|バッグ|香水|キャンドル/;
+const WEAK=/保存袋|巾着|紙袋|ショッパー|ケース|プレート|カップ|グラス|トレイ|皿|ポーチ|カフス|タイピン|時計|マドラー|コースター|タンブラー|オーナメント/;
+const JEWEL=/ネックレス|ペンダント|チョーカー|リング|指輪|ブレス|バングル|ピアス|イヤリング|イヤーカフ/;
+function isAcc(o){
+  const t=(o.title||"").replace(/スターリング/g,"");
+  if(!/tiffany|ティファニー/i.test(t))return false;
+  if(NOTACC.test(t.replace(/ピンキーリング/g,"")))return false;
+  return !(WEAK.test(t)&&!JEWEL.test(t));
 }
-window.addEventListener("resize",fixStickyTop);
-
-/* ── 相場表パネル ── */
-function renderGuide(filter){
-  const f=(filter||"").trim();
-  const box=$("#guideList"); let html="";
-  for(const cat of ["necklace","ring","bracelet","earring"]){
-    const rows=SOBA.filter(e=>e.cat===cat && (!f || e.jp.includes(f)||e.en.toLowerCase().includes(f.toLowerCase())));
-    if(!rows.length) continue;
-    html+=`<div class="gcat">${CAT_LABEL[cat]}</div>`;
-    if(cat==="ring") html+=`<div class="gcaution">※リングは号数で相場が大きく変わる。分からなければ必ず相談！</div>`;
-    for(const e of rows){
-      html+=`<div class="grow"><img loading="lazy" onerror="this.style.display='none'" src="${esc(safeUrl(e.img))}" alt=""><div><div class="gj">${esc(e.jp)}</div><div class="gp">${esc(e.price)}</div><div class="gpt">${esc(e.point)}</div></div></div>`;
-    }
-  }
-  box.innerHTML=html||`<div class="gpt" style="padding:12px 0">該当なし</div>`;
+/* 相場の当てはめに自信がないときの理由（空なら当てはめてよい） */
+function unsure(o){
+  const t=o.title||"";
+  if(/\d+点|まとめ|セット/.test(t))return "まとめ売り";
+  if(/トップのみ|チェーンなし|ペンダント ?トップ|ネックレス ?トップ|ヘッドのみ/.test(t))return "チェーンなし";
+  if(/片耳|片方|片側|1個のみ|一つのみ/.test(t))return "片耳";
+  if(o._soba.cat==="earring"&&!/両耳|ペア|2個|一対|左右/.test(t)&&o._total!=null&&o._total<o._range.min*0.7)return "片耳の可能性";
+  if(/キー|鍵|カギ/.test(t.replace(/キーリング/g,""))&&!/キー/.test(o._soba.jp))return "鍵のペンダントの可能性";
+  if((/[Kk]18|[Kk]14|18[Kk]|14[Kk]|YG|PG|WG|ゴールド|プラチナ|Pt|PT|ダイヤ/.test(t)||/(^|[^0-9])750(?![0-9]|\s*(mm|cm|ml|g))/.test(t))&&!/コンビ/.test(o._soba.jp))return "素材が違う可能性";
+  if(o._tcat&&o._tcat!==o._soba.cat)return "種類が違う可能性";
+  if(o._total!=null&&o._total>o._range.max*2)return "相場の範囲外";
+  return "";
 }
+/* 画像判定を出す出品：タイトルから相場表に当てはまらないもの（カードの表示と絞り込みで同じ条件） */
+const judgeShown=o=>!!o.img_tier&&!o._tm;
 
-/* ── フィルター送信用クエリ ── */
-// 全フィルタ＆並び替えをブラウザ内で実行（サーバー不要）
-function filterSort(items){
-  const ex=state.exclude?state.exclude.split(/[\s,、　]+/).filter(Boolean):[];
-  const mn=state.min?parseInt(state.min,10):null, mx=state.max?parseInt(state.max,10):null;
-  const sz=state.size?parseFloat(state.size):null;
-  const out=items.filter(it=>{
-    if(remaining(it.end_at).ended) return false;                 // 終了済みは出さない
-    if(state.keyword && it.keyword!==state.keyword) return false;
-    if(state.q && !(it.title||"").includes(state.q)) return false;
-    if(ex.some(w=>(it.title||"").includes(w))) return false;      // 除外ワード
-    if(state.store!=="" && String(it.is_store)!==state.store) return false;
-    // バッジを出す条件（タイトル判定が無い＋画像判定あり）と絞り込みを一致させる
-    if(state.img){
-      const shown=it.img_tier && !matchSoba(it.title, it.ring_size!=null);
-      if(state.img==="any" && !shown) return false;
-      if(state.img==="check" && !(shown && (it.img_tier==="mid"||it.img_tier==="conflict"))) return false;
-    }
-    if(state.buynow==="1" && it.buynow_price==null) return false;
-    if(state.buynow==="0" && it.buynow_price!=null) return false;
-    if(sz!=null && !(it.ring_size!=null && it.ring_size>=sz)) return false;
-    if(favOnly && !FAV[it.id]) return false;
-    const a=allIn(it).total;                                      // 総額（送料込）
-    if(mn!=null && (a==null||a<mn)) return false;
-    if(mx!=null && (a==null||a>mx)) return false;
-    return true;
+function prep(){
+  ITEMS=DATA.items.map(it=>{
+    const o=Object.assign({},it);
+    o._tm=matchSoba(o.title,o.ring_size!=null);            // タイトルだけで当てはめた相場
+    o._acc=isAcc(o);
+    o._soba=o._acc?o._tm:null;
+    const kw=(o.keyword||"").replace(/^ティファニー\s*/,"").trim();
+    o._line=o._soba?o._soba.id:((o._acc&&KW2LINE[kw])||"");
+    o._tcat=titleCat(o); o._nt=norm(o.title);
+    o._cat=o._tcat||(o._soba?o._soba.cat:(o.ring_size!=null?"ring":"other"));
+    const ship=o.free_shipping?0:(o.postage==null?null:o.postage);
+    o._ship=ship; o._total=o.current_price==null?null:o.current_price+(ship||0);
+    o._range=o._soba?sobaRange(o._soba.price):null;
+    o._unsure=!o._acc?"アクセサリー以外の可能性":(o._soba&&o._range?unsure(o):"");
+    o._warn=!!(o._range&&!o._unsure&&o._total!=null&&ship!=null&&o._total<o._range.min*0.5);
+    o._profit=(o._range&&!o._unsure&&!o._warn&&o._total!=null&&ship!=null)?mercari(o._range.min).net-o._total:null;
+    o._deal=o._profit!=null&&o._total<o._range.min;
+    o._used=o.condition!=="新品・未使用";                    // 状態不明（空）は中古のタブに入れる
+    return o;
   });
-  const tot=it=>{const a=allIn(it).total;return a==null?Infinity:a;};
-  const endv=it=>{const e=it.end_at?it.end_at*1000:Infinity;return isNaN(e)?Infinity:e;};
-  const cmp={
-    new:(a,b)=>(b.first_seen||0)-(a.first_seen||0),
-    price_asc:(a,b)=>tot(a)-tot(b),
-    price_desc:(a,b)=>(allIn(b).total||0)-(allIn(a).total||0),
-    ending:(a,b)=>endv(a)-endv(b),
-    bids:(a,b)=>(b.bids||0)-(a.bids||0),
-  }[state.sort]||(()=>0);
-  return out.sort(cmp);
+  BYID={}; ITEMS.forEach(o=>{BYID[o.id]=o;});
+}
+function remain(o){
+  if(!o.end_at)return {t:"",soon:false,hr:false,ended:false};
+  const ms=o.end_at*1000-Date.now(); if(isNaN(ms))return {t:"",soon:false,hr:false,ended:false};
+  if(ms<=0)return {t:"終了",soon:false,hr:false,ended:true};
+  const m=Math.floor(ms/60000),d=Math.floor(m/1440),h=Math.floor(m%1440/60);
+  return {t:d>0?`残り${d}日${h}時間`:h>0?`残り${h}時間${m%60}分`:`残り${m%60}分`,soon:ms<24*3600e3,hr:ms<3600e3,ended:false};
+}
+const live=()=>ITEMS.filter(o=>!remain(o).ended);
+const isNew=o=>!!o.first_seen&&Date.now()-o.first_seen*1000<3*3600e3;
+function imgUrl(o){const s=o.image;if(!s)return "";return String(s).indexOf("http")===0?String(s):((DATA.img_pre||"")+s+(DATA.img_suf||""));}
+function photo(o){
+  const u=o&&imgUrl(o);
+  return u?`<img loading="lazy" decoding="async" src="${esc(safeUrl(u))}" alt="" onerror="this.style.visibility='hidden'">`:'<div class="none">写真なし</div>';
+}
+/* ラインの小さい写真：相場表の見本写真（読めないときは隠す） */
+function lineThumb(id,cls){
+  const e=SOBA_BY_ID[id];
+  return `<span class="lth ${cls}">${e&&e.img?`<img loading="lazy" onerror="this.style.display='none'" src="${esc(safeUrl(e.img))}" alt="">`:""}</span>`;
+}
+const lineName=o=>!o._acc?"ライン不明":o._soba?o._soba.jp:o._line?SOBA_BY_ID[o._line].jp:((o.keyword||"").replace(/^ティファニー\s*/,"")||"ライン不明");
+const cleanTitle=t=>String(t||"").replace(/【[^】]*】|\[[^\]]*\]|[◇◆★☆＊*]+/g," ").replace(/ティファニー|TIFFANY\s*&\s*Co\.?|TIFFANY|Tiffany\s*&\s*Co\.?|Tiffany|1円スタート|1円〜|１円〜|中古|美品|極上品|研磨済み?|新品仕上げ?済?|送料無料|送料込み?/gi," ").replace(/[（(【\[]\s*[)）】\]]/g," ").replace(/ブランド祭|希少|激レア|正規品|本物|大人気|人気/g," ").replace(/\s+/g," ").trim()||String(t||"");
+const yUrl=o=>"https://page.auctions.yahoo.co.jp/jp/auction/"+encodeURIComponent(o.id);
+const aucUrl=o=>"https://aucview.aucfan.com/yahoo/"+encodeURIComponent(o.id)+"/";
+function lensUrl(o){const raw=imgUrl(o);return raw?("https://lens.google.com/uploadbyurl?url="+encodeURIComponent(raw.split("?")[0])+"&hl=ja"):"";}
+const LENS_SVG='<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><circle cx="11.5" cy="11.5" r="3.5"/><path d="m14.2 14.2 2.3 2.3"/></svg>';
+
+function shipText(o){return o.free_shipping?"送料無料":o._ship!=null?"送料込":"＋送料未定";}
+function pfText(o){
+  if(o._warn)return '<span class="pf none">相場より極端に安い・要確認</span>';
+  if(o._profit!=null)return o._profit>=0?`<span class="pf plus">利益の目安 +¥${yen(o._profit)}</span>`:`<span class="pf minus">赤字の見込み −¥${yen(-o._profit)}</span>`;
+  if(o._unsure)return '<span class="pf none">相場：要確認</span>';
+  if(o._soba&&o._ship==null)return '<span class="pf none">送料未定のため計算なし</span>';
+  return '<span class="pf none">相場：なし</span>';
+}
+/* 画像判定（AIの推定）の表示。文言は今の画面と同じ */
+function judgeSig(o){
+  if(!judgeShown(o))return "";
+  const ent=o.img_line?SOBA_BY_ID[o.img_line]:null, name=ent?ent.jp:(o.img_line||"");
+  if(o.img_tier==="high"){const pr=o.img_price?`参考相場 ${esc(o.img_price)}`:"幅・サイズ要確認";return `<div class="sig sig-img" title="出品画像からのAI推定です。真贋は保証しません">画像判定 ${esc(name)} ／ ${pr}</div>`;}
+  if(o.img_tier==="mid")return `<div class="sig sig-imgmid" title="確信が低い候補です。必ず自分で確認してください">画像判定候補 ${esc(name)}（要確認・相場なし）</div>`;
+  if(o.img_tier==="conflict")return '<div class="sig sig-warn" title="Gemini と Claude の判定が食い違っています">⚠ 画像判定 不一致（要確認）</div>';
+  return "";
+}
+function badgeList(o){
+  const r=remain(o), b=[];
+  if(isNew(o))b.push('<span class="badge b-new">新着</span>');
+  if(r.soon)b.push('<span class="badge b-end">まもなく終了</span>');
+  if(o.ring_size!=null)b.push(`<span class="badge b-size">${esc(String(o.ring_size))}号${o.ring_size>=15?" 大":""}</span>`);
+  if(o.aftermarket)b.push('<span class="badge b-gai">社外チェーン</span>');
+  if(!o.condition)b.push('<span class="badge b-cond">状態不明</span>');
+  return b;
+}
+function favBtn(o,cls){const on=!!FAV[o.id];return `<button class="fav ${cls||""} ${on?"on":""}" data-fav="${esc(o.id)}" aria-label="お気に入り" aria-pressed="${on}">${on?"★":"☆"}</button>`;}
+function card(o){
+  const r=remain(o), bl=badgeList(o), lu=lensUrl(o);
+  return `<div class="card" data-id="${esc(o.id)}" data-end="${esc(String(o.end_at||""))}" role="button" tabindex="0">
+    <div class="ph">${photo(o)}${bl.length?`<div class="badges">${bl.join("")}</div>`:""}${lu?`<a class="plens" href="${esc(safeUrl(lu))}" target="_blank" rel="noopener" aria-label="画像と似た商品を検索">${LENS_SVG}<span class="ptip" aria-hidden="true">画像と似た商品を検索</span></a>`:""}</div>
+    <div class="cb"><div class="cbt"><div class="cbn"><div class="ln2">${esc(lineName(o))}</div><div class="tt">${esc(cleanTitle(o.title))}</div></div>${favBtn(o)}</div>
+    <div class="pr">¥${yen(o._total)}<small>${shipText(o)}</small></div>
+    ${pfText(o)}<div class="rm ${r.hr?"soon":""}" data-rem>${esc(r.t)}・入札${esc(String(o.bids==null?0:o.bids))}</div>${judgeSig(o)}
+    <div class="cacts"><a href="${esc(safeUrl(yUrl(o)))}" target="_blank" rel="noopener">ヤフオク</a><a class="cbid" href="${esc(safeUrl(aucUrl(o)))}" target="_blank" rel="noopener">入札予約</a></div></div></div>`;
+}
+function warnBar(){return DATA&&DATA.warning?`<div class="warnbar">⚠ ${esc(DATA.warning)}</div>`:"";}
+function fmtTime(iso){if(!iso)return "—";const d=new Date(iso);if(isNaN(d.getTime()))return "—";return d.toLocaleString("ja-JP",{month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"});}
+
+/* ── 特集 ── */
+function rail(id,title,lead,items,go){
+  return `<section class="sec"><div class="sechead"><h2>${title}</h2><button class="more" data-go="${go}">すべて見る</button></div>
+  <p class="lead">${lead}</p><div class="rail"><button class="navb prev" data-r="${id}" data-d="-1" aria-label="前へ">‹</button>
+  <div class="track" id="${id}">${items.length?items.map(card).join(""):'<div class="empty" style="flex:1">今は該当する出品がありません</div>'}</div><button class="navb next" data-r="${id}" data-d="1" aria-label="次へ">›</button></div></section>`;
+}
+function lineStats(L){
+  const cnt={},rep={},score=(o,e)=>(o._tcat===e.cat?1e6:0)+(o.bids||0);
+  L.forEach(o=>{const id=o._line;if(!id)return;cnt[id]=(cnt[id]||0)+1;const e=SOBA_BY_ID[id];if(!rep[id]||score(o,e)>score(rep[id],e))rep[id]=o;});
+  return {cnt:cnt,rep:rep};
+}
+function lineTile(e,st){
+  const n=st.cnt[e.id]||0, on=!!FAVL[e.id];
+  return `<div class="lnwrap"><button class="favl ${on?"on":""}" data-favl="${esc(e.id)}" aria-label="ラインをお気に入り" aria-pressed="${on}">${on?"★":"☆"}</button><button class="ln" data-line="${esc(e.id)}"><div class="ph">${st.rep[e.id]?photo(st.rep[e.id]):'<div class="none">出品なし</div>'}</div>
+    <div class="t"><b>${esc(e.jp)}</b><div class="lb">メルカリ相場</div><div class="p">${esc(e.price)}</div><div class="n">${n?`出品 ${n}件`:"今は出品なし（相場のみ）"}</div></div></button></div>`;
+}
+let LSEL="";
+function linesHtml(){
+  const st=lineStats(live()), sel=LSEL?SOBA_BY_ID[LSEL]:null;
+  const rows=SOBA.filter(e=>sel?(e.id===sel.id||e.family===sel.family):true).sort((a,b)=>(st.cnt[b.id]||0)-(st.cnt[a.id]||0));
+  if(!rows.length)return '<div class="empty">見つかりません</div>';
+  return `<div class="rail"><button class="navb prev" data-r="lr-all" data-d="-1" aria-label="前へ">‹</button><div class="track" id="lr-all">${rows.map(e=>lineTile(e,st)).join("")}</div><button class="navb next" data-r="lr-all" data-d="1" aria-label="次へ">›</button></div>`;
+}
+function renderTop(){
+  if(!DATA)return;
+  const L=live(), accL=L.filter(o=>o._acc);
+  const ending=L.filter(o=>remain(o).soon&&o._profit!=null).sort((a,b)=>b._profit-a._profit);
+  const news=L.filter(isNew).sort((a,b)=>(b.first_seen||0)-(a.first_seen||0));
+  const catRep={},catN={};
+  L.forEach(o=>{catN[o._cat]=(catN[o._cat]||0)+1;if(o._soba&&!o._unsure&&o._tcat===o._cat&&(!catRep[o._cat]||(o.bids||0)>(catRep[o._cat].bids||0)))catRep[o._cat]=o;});
+  const favLine=L.filter(o=>o._line&&FAVL[o._line]).sort((a,b)=>(b.first_seen||0)-(a.first_seen||0));
+  const tot=o=>o._total==null?Infinity:o._total;
+  $("#top").innerHTML=warnBar()+`
+  ${rail("rNew","新着","3時間以内に入った出品です。",news.slice(0,16),"new")}
+  ${rail("rEnd","まもなく終了","残り24時間以内に終わる出品を、利益の目安が大きい順に並べています。",ending.slice(0,16),"ending")}
+  ${rail("rBids","入札が多い出品","入札の多い順です。人気のあるラインや状態の目安になります。",accL.filter(o=>o.bids>0).sort((a,b)=>b.bids-a.bids).slice(0,16),"bids")}
+  ${rail("rCheap","安い出品","総額（送料込）の安い順です。",accL.filter(o=>o._total!=null).sort((a,b)=>tot(a)-tot(b)).slice(0,16),"cheap")}
+  ${rail("rHigh","高い出品","総額（送料込）の高い順です。",accL.filter(o=>o._total!=null).sort((a,b)=>b._total-a._total).slice(0,16),"high")}
+  <section class="sec"><h2>カテゴリーから探す</h2><p class="lead">アイテムの種類で絞り込みます。</p>
+    <div class="cats">${CATS.map(c=>`<button class="cat" data-cat="${c[0]}"><div class="ph">${catRep[c[0]]?photo(catRep[c[0]]):""}</div><div class="t"><b>${c[1]}</b><span>${catN[c[0]]||0}件</span></div></button>`).join("")}</div></section>
+  <section class="sec"><div class="rkh"><h2>ラインから探す</h2>
+      <div class="lpick"><button class="rksel" id="lnPick" aria-haspopup="listbox">ライン名：${LSEL?esc(SOBA_BY_ID[LSEL].jp):"すべて"}</button>
+        <div class="lmenu" id="lmenu"><input id="lnq" placeholder="ライン名を入力（ひらがな・英語も可）" autocomplete="off"><div id="lnlist"></div></div></div>
+      <button class="more" id="lnMore" style="margin-left:auto">すべて見る</button></div>
+    <p class="lead">出品の多いラインから並べています。名前が分からなくても写真で選べて、相場もここで見られます。写真は出品中の商品から1枚を表示しています。</p>
+    <div id="lines">${linesHtml()}</div>
+    <p class="lead" style="margin-top:10px">リングは号数で相場が大きく変わります。分からなければ必ず相談してください。</p></section>
+  ${Object.keys(FAVL).length?rail("rFavL","お気に入りのラインの出品","☆を付けたラインの、新しい出品です。",favLine.slice(0,16),"favl"):""}`;
+}
+const lineHit=(e,f)=>!f||norm(e.jp).indexOf(f)>=0||norm(e.en).indexOf(f)>=0||e.aliases.some(a=>norm(a).indexOf(f)>=0);
+function renderLnList(){
+  const f=norm($("#lnq").value), st=lineStats(live());
+  const rows=SOBA.filter(e=>lineHit(e,f)).sort((a,b)=>(st.cnt[b.id]||0)-(st.cnt[a.id]||0));
+  $("#lnlist").innerHTML=(f?"":`<button class="lmi ${!LSEL?"on":""}" data-lsel="">すべて</button>`)+(rows.length?rows.map(e=>`<button class="lmi ${LSEL===e.id?"on":""}" data-lsel="${esc(e.id)}"><span>${esc(e.jp)}</span><small>${CATN[e.cat]}・${st.cnt[e.id]?`出品 ${st.cnt[e.id]}件`:"出品なし"}</small></button>`).join(""):'<div class="cap" style="padding:12px 14px">見つかりません。ひらがな・カタカナ・英語を変えてみてください</div>');
+}
+function setLine(id){LSEL=id;$("#lmenu").classList.remove("open");$("#lnPick").textContent="ライン名："+(id?SOBA_BY_ID[id].jp:"すべて");$("#lines").innerHTML=linesHtml();}
+let ALQ="";
+function renderAllLines(){
+  if(!DATA)return;
+  const st=lineStats(live()), q=norm(ALQ);
+  const rows=SOBA.filter(e=>lineHit(e,q)).sort((a,b)=>(st.cnt[b.id]||0)-(st.cnt[a.id]||0));
+  const grid=rows.length?`<div class="grid">${rows.map(e=>lineTile(e,st)).join("")}</div>`:'<div class="empty">見つかりません。ひらがな・カタカナ・英語を変えてみてください</div>';
+  if($("#alGrid")){$("#alGrid").innerHTML=grid;$("#alCnt").textContent=rows.length+"ライン";return;}
+  $("#alllines").innerHTML=`<section class="sec" style="margin-top:28px"><div class="rhead"><h1>すべてのライン</h1><span class="cnt" id="alCnt">${rows.length}ライン</span>
+    <input class="sbq" id="alq" style="max-width:340px;margin:0 0 0 auto" placeholder="ライン名で探す" value="${esc(ALQ)}" autocomplete="off"></div>
+    <p class="lead">出品の多いラインから並べています。押すと、そのラインの出品が開きます。リングは号数で相場が大きく変わります。</p>
+    <div id="alGrid">${grid}</div></section>`;
 }
 
-function chips(keywords,counts){
-  const c=$("#chips");
-  if(c.dataset.built==="1"){c.querySelectorAll(".chip[data-kw]").forEach(ch=>{const k=ch.dataset.kw;if(k)ch.querySelector(".n").textContent=counts[k]??0;});return;}
-  const total=Object.values(counts).reduce((a,b)=>a+b,0);
-  let h=`<div class="chip on" data-kw=""><span>すべて</span><span class="n">${total}</span></div>`;
-  for(const k of keywords)h+=`<div class="chip" data-kw="${esc(k)}"><span>${esc(shortKw(k))}</span><span class="n">${counts[k]??0}</span></div>`;
-  c.innerHTML=h;c.dataset.built="1";
-  c.querySelectorAll(".chip").forEach(ch=>ch.addEventListener("click",()=>{state.keyword=ch.dataset.kw;c.querySelectorAll(".chip").forEach(x=>x.classList.toggle("on",x===ch));load();}));
-}
-
-async function load(){
-  if(!DATA){
-    try{ DATA=await fetch(DATA_URL+"?t="+Date.now()).then(r=>r.json()); }
-    catch(e){ $("#stat").textContent="データ読込エラー（"+DATA_URL+"）"; return; }
-  }
-  render();
-}
-
-/* ── ページング（①）：filterSort結果を保持し、バッチごとに追記描画 ── */
-let RENDERED=[], shown=0;
-// 初期/追加表示件数：PC=48 / スマホ(≤640px)=24
-function pageSize(){return window.matchMedia("(max-width:640px)").matches?24:48;}
-
-// 1商品分のカード要素を生成（★お気に入りハンドラもこのカードに直接付与）
-function buildCard(it){
-  const now=Date.now();
-  const url="https://page.auctions.yahoo.co.jp/jp/auction/"+encodeURIComponent(it.id);
-  const ai=allIn(it);
-  const rem=remaining(it.end_at);
-  const ending=isEnding(rem.text);
-  const popular=it.bids>=10;
-  const big=it.ring_size!=null && it.ring_size>=15;
-  const isNew=it.first_seen && (now-it.first_seen*1000)<3*3600*1000;
-  const soba=matchSoba(it.title, it.ring_size!=null);
-  const range=soba?sobaRange(soba.price):null;
-
-  // 相場シグナル（お得 / 要確認＝安すぎ＝真贋注意）
-  let sig="";
-  if(range && ai.total!=null && ai.shipKnown){
-    if(ai.total < range.min*0.5) sig=`<div class="signal sig-warn" title="相場より極端に安い。状態難・付属品欠け・真贋に注意">相場より大幅安 ⚠ 状態/真贋を確認 (相場${yen(range.min)}〜)</div>`;
-    else if(ai.total < range.min) sig=`<div class="signal sig-deal">相場より安い (相場${yen(range.min)}〜${yen(range.max)})</div>`;
-    else sig=`<div class="signal sig-soba">参考相場 ${esc(soba.jp)} ${esc(soba.price)}</div>`;
-  } else if(soba){
-    sig=`<div class="signal sig-soba">参考相場 ${esc(soba.jp)} ${esc(soba.price)}</div>`;
-  }
-
-  // 画像判定（タイトルで判定できた出品には出さない＝二重表示の防止）
-  let imgsig="";
-  if(!soba && it.img_tier){
-    const ent=(typeof SOBA_BY_ID!=="undefined" && it.img_line)?SOBA_BY_ID[it.img_line]:null;
-    const name=ent?ent.jp:(it.img_line||"");
-    if(it.img_tier==="high"){
-      const pr=it.img_price?`参考相場 ${esc(it.img_price)}`:"幅・サイズ要確認";
-      imgsig=`<div class="signal sig-img" title="出品画像からのAI推定です。真贋は保証しません">画像判定 ${esc(name)} ／ ${pr}</div>`;
-    } else if(it.img_tier==="mid"){
-      imgsig=`<div class="signal sig-imgmid" title="確信が低い候補です。必ず自分で確認してください">画像判定候補 ${esc(name)}（要確認・相場なし）</div>`;
-    } else if(it.img_tier==="conflict"){
-      imgsig=`<div class="signal sig-warn" title="Gemini と Claude の判定が食い違っています">⚠ 画像判定 不一致（要確認）</div>`;
-    }
-  }
-
-  const cls=big?"target":(popular||ending?"hot":"");
-  const aucfan=`https://aucview.aucfan.com/yahoo/${encodeURIComponent(it.id)}/`;
-  // 出品画像そのものを Google レンズで検索（どの端末でも開くただのリンク）
-  const raw=imgUrl(it);
-  const lens=raw?("https://lens.google.com/uploadbyurl?url="+encodeURIComponent(raw.split("?")[0])+"&hl=ja"):"";
-  const totStr=ai.total==null?"—":`¥${yen(ai.total)}`;
-  const brk = ai.total==null?"" : (it.free_shipping?'<span class="brk">送料込</span>'
-     : ai.shipKnown?`<span class="brk">(${yen(it.current_price)}+送料${yen(it.postage)})</span>`
-     : `<span class="brk">+送料未定</span>`);
-
-  const pills=[];
-  if(it.ring_size!=null) pills.push(`<span class="pill ${big?'bigsize':'size'}">${it.ring_size}号${big?' 大':''}</span>`);
-  if(it.aftermarket) pills.push(`<span class="pill sgai">社外チェーン</span>`);
-  if(it.condition) pills.push(`<span class="pill cond">${esc(it.condition)}</span>`);
-  if(it.free_shipping) pills.push(`<span class="pill">送料無料</span>`);
-
-  const card=document.createElement("div");card.className="card "+cls;
-  card.innerHTML=`
-    <button class="fav ${FAV[it.id]?'on':''}" data-id="${esc(it.id)}" title="お気に入り">${FAV[it.id]?'★':'☆'}</button>
-    <a class="thumb" href="${esc(url)}" target="_blank" rel="noopener">
-      ${it.image?`<img loading="lazy" decoding="async" width="300" height="300" src="${esc(safeUrl(imgUrl(it)))}" alt="">`:""}
-      <div class="tags">
-        <span class="tg tg-kw">${esc(shortKw(it.keyword))}</span>
-        ${isNew?'<span class="tg tg-new">新着</span>':''}
-        ${ending?'<span class="tg tg-end">まもなく終了</span>':''}
-        <span class="tg tg-store">${it.is_store?'ストア':'個人'}</span>
-      </div>
-    </a>
-    <div class="body">
-      <div class="ttl">${esc(it.title)}</div>
-      <div class="ptot"><span class="lb">総額</span><span class="now">${totStr}</span>${brk}</div>
-      ${sig}
-      ${imgsig}
-      ${pills.length?`<div class="pills">${pills.join("")}</div>`:""}
-      <div class="meta">
-        <span class="m ${popular?'hot':''}">入札 ${it.bids}</span>
-        <span class="m" data-rem>残り ${esc(rem.text||"—")}</span>
-      </div>
-      <div class="acts">
-        <a class="a-view" href="${esc(url)}" target="_blank" rel="noopener">商品を見る</a>
-        <a class="a-bid" href="${aucfan}" target="_blank" rel="noopener">入札予約</a>
-        ${lens?`<a class="a-lens" href="${esc(safeUrl(lens))}" target="_blank" rel="noopener">画像で検索</a>`:""}
-      </div>
-    </div>`;
-  card._endAt=it.end_at;   // 30秒ごとの残り時間更新(tickRemaining)で参照
-  const fb=card.querySelector(".fav");
-  fb.addEventListener("click",e=>{
-    e.preventDefault();const id=fb.dataset.id;FAV[id]=!FAV[id];if(!FAV[id])delete FAV[id];saveFav();
-    fb.classList.toggle("on",!!FAV[id]);fb.textContent=FAV[id]?'★':'☆';
-    if(favOnly)load();
+/* ── 検索結果 ── */
+const SORTS=[["new","新着順"],["ending","終了が近い順"],["price_asc","安い順"],["price_desc","高い順"],["profit","利益の目安が大きい順"],["bids","入札が多い順"]];
+/* 条件に合う出品を、タブ（中古／新品・未使用）ごとに1回の計算で分ける */
+function filteredBoth(){
+  const ex=S.ex?S.ex.split(/[\s,、　]+/).filter(Boolean):[];
+  const mn=S.min!==""?+S.min:null, mx=S.max!==""?+S.max:null, sz=S.size!==""?+S.size:null, qq=norm(S.q);
+  const out={used:[],new:[]};
+  live().forEach(o=>{
+    if(S.cat&&o._cat!==S.cat)return;
+    if(S.lines.length&&S.lines.indexOf(o._line)<0)return;
+    if(qq&&o._nt.indexOf(qq)<0&&!(o._line&&norm(SOBA_BY_ID[o._line].jp).indexOf(qq)>=0))return;
+    if(ex.some(w=>(o.title||"").indexOf(w)>=0))return;
+    if(S.store!==""&&(o.is_store?"1":"0")!==S.store)return;
+    if(S.buy==="1"&&o.buynow_price==null)return;
+    if(S.buy==="0"&&o.buynow_price!=null)return;
+    if(sz!=null&&!(o.ring_size!=null&&o.ring_size>=sz))return;
+    if(S.deal&&!o._deal)return;
+    if(S.favl&&!(o._line&&FAVL[o._line]))return;
+    if(S.soon&&!remain(o).soon)return;
+    if(S.nw&&!isNew(o))return;
+    if(S.img){const sh=judgeShown(o);if(S.img==="any"&&!sh)return;if(S.img==="check"&&!(sh&&(o.img_tier==="mid"||o.img_tier==="conflict")))return;}
+    if(S.fav&&!FAV[o.id])return;
+    if(mn!=null&&(o._total==null||o._total<mn))return;
+    if(mx!=null&&(o._total==null||o._total>mx))return;
+    (o._used?out.used:out.new).push(o);
   });
-  return card;
+  return out;
+}
+function sortItems(R){
+  const t=o=>o._total==null?Infinity:o._total, e=o=>o.end_at||9e12;
+  const cmp={ending:(a,b)=>e(a)-e(b),new:(a,b)=>(b.first_seen||0)-(a.first_seen||0),price_asc:(a,b)=>t(a)-t(b),
+    price_desc:(a,b)=>(b._total||0)-(a._total||0),profit:(a,b)=>(b._profit==null?-1e9:b._profit)-(a._profit==null?-1e9:a._profit),bids:(a,b)=>(b.bids||0)-(a.bids||0)}[S.sort];
+  return R.sort(cmp);
+}
+function title(){
+  if(S.fav)return "お気に入り"; if(S.favl)return "お気に入りのラインの出品";
+  if(S.lines.length)return S.lines.map(id=>SOBA_BY_ID[id]?SOBA_BY_ID[id].jp:id).join("・");
+  if(S.q)return `「${S.q}」の検索結果`;
+  if(S.cat)return CATN[S.cat]||"すべての出品";
+  const pk=[S.deal&&"相場より安い",S.nw&&"新着",S.soon&&"まもなく終了"].filter(Boolean);
+  if(pk.length>1)return pk.join("・")+"の出品";
+  if(S.deal)return "相場より安い出品"; if(S.soon)return "まもなく終了（24時間以内）"; if(S.nw)return "新着（3時間以内）";
+  return "すべての出品";
+}
+function chipsActive(){
+  const a=[], f=n=>(+n).toLocaleString();
+  if(S.q)a.push(["q",`キーワード：${S.q}`]); if(S.cat)a.push(["cat",CATN[S.cat]||S.cat]);
+  S.lines.forEach(id=>a.push(["line:"+id,SOBA_BY_ID[id]?SOBA_BY_ID[id].jp:id]));
+  if(S.min||S.max)a.push(["price",S.min&&S.max?`総額 ${f(S.min)}〜${f(S.max)}円`:S.min?`総額 ${f(S.min)}円以上`:`総額 ${f(S.max)}円以下`]);
+  if(S.size)a.push(["size",`${S.size}号以上`]);
+  if(S.buy)a.push(["buy",S.buy==="1"?"即決あり":"即決なし"]); if(S.store)a.push(["store",S.store==="1"?"ストア":"個人"]);
+  if(S.ex)a.push(["ex",`除外：${S.ex}`]); if(S.deal)a.push(["deal","相場より安い"]); if(S.fav)a.push(["fav","お気に入り"]);
+  if(S.soon)a.push(["soon","まもなく終了"]); if(S.favl)a.push(["favl","お気に入りのライン"]); if(S.nw)a.push(["nw","新着"]);
+  if(S.img)a.push(["img",S.img==="any"?"画像判定あり":"画像判定 要確認"]);
+  return a;
+}
+function opt(key,val,label){return `<button class="opt ${S[key]===val?"on":""}" data-k="${key}" data-v="${esc(val)}">${label}</button>`;}
+let FLQ="";
+function flListHtml(){
+  const q=norm(FLQ), cnt={}, tabUsed=S.cond!=="new";
+  live().forEach(o=>{if(o._line&&o._used===tabUsed)cnt[o._line]=(cnt[o._line]||0)+1;});
+  const R=SOBA.filter(e=>lineHit(e,q)).sort((a,b)=>(cnt[b.id]||0)-(cnt[a.id]||0));
+  return R.length?R.map(e=>`<label class="chk"><input type="checkbox" data-lchk="${esc(e.id)}" ${S.lines.indexOf(e.id)>=0?"checked":""}>${lineThumb(e.id,"s")}<span class="lnm">${esc(e.jp)}<small>${cnt[e.id]||0}件</small></span></label>`).join(""):'<div class="cap" style="padding:8px 0">見つかりません</div>';
+}
+const RP={sell:"",cost:"",want:"",q:""};
+const calcOpen=()=>load(localStorage,"yahoo_calc_open",false)===true;
+function renderSearch(){
+  if(LOAD_ERR){$("#search").innerHTML='<div class="loaderr">データを読み込めませんでした。ページを開き直してください。</div>';return;}
+  if(!DATA){$("#search").innerHTML='<div class="loaderr">読み込み中…</div>';return;}
+  const side=$("#side"), wasOpen=!!(side&&side.classList.contains("open"));
+  const sideTop=side?side.scrollTop:0, listTop=$("#flList")?$("#flList").scrollTop:0;
+  const hasJudge=DATA.items.some(o=>o.img_tier);
+  if(!hasJudge&&S.img)S.img="";                                  // 隠した絞り込みが効いたままにならないように
+  const both=filteredBoth(), tab=S.cond==="new"?"new":"used", R=sortItems(both[tab]);
+  const pages=Math.max(1,Math.ceil(R.length/PER)); if(S.page>pages)S.page=pages;
+  const show=R.slice((S.page-1)*PER,S.page*PER), act=chipsActive();
+  const pg=[]; for(let i=1;i<=pages;i++){if(i===1||i===pages||Math.abs(i-S.page)<=2)pg.push(i);else if(pg[pg.length-1]!=="…")pg.push("…");}
+  const allLive=live().length;
+  $("#search").innerHTML=warnBar()+`<div class="res">
+  <aside class="side" id="side"><div class="sheethead"><span>絞り込み</span><button id="sheetDone">検索</button></div>
+    ${act.length?`<div class="act sact"><span class="cap" style="width:100%">付けている条件</span>${act.map(c=>`<button data-rm="${esc(c[0])}">${esc(c[1])} ×</button>`).join("")}<button class="clr" data-rm="all">すべて解除</button></div>`:""}
+    <div class="fg"><h3>ピックアップ</h3>${[["nw","新着（3時間以内）"],["soon","まもなく終了（24時間以内）"],["deal","相場より安い"],["fav","お気に入りした出品"],["favl","お気に入りのライン"]].map(x=>`<label class="chk"><input type="checkbox" data-flag="${x[0]}" ${S[x[0]]?"checked":""}><span>${x[1]}</span></label>`).join("")}</div>
+    <div class="fg"><h3>カテゴリー</h3><div class="opts">${opt("cat","","すべて")}${CATS.map(c=>opt("cat",c[0],c[1])).join("")}</div></div>
+    <div class="fg"><h3>ライン<button type="button" class="sobahelp" id="sobaHelp">相場について</button></h3>
+      <input class="sbq" id="fLineQ" placeholder="ライン名で探す" autocomplete="off" value="${esc(FLQ)}"><div class="flist" id="flList">${flListHtml()}</div></div>
+    <div class="fg"><h3>総額（送料込）</h3><div class="rng"><input id="fMin" type="number" inputmode="numeric" placeholder="下限" value="${esc(S.min)}">〜<input id="fMax" type="number" inputmode="numeric" placeholder="上限" value="${esc(S.max)}"></div></div>
+    <div class="fg"><h3>リングの号数</h3><input id="fSize" type="number" inputmode="decimal" placeholder="この号数以上" value="${esc(S.size)}"></div>
+    <div class="fg"><h3>即決価格</h3><div class="opts">${opt("buy","","どちらも")}${opt("buy","1","あり")}${opt("buy","0","なし")}</div></div>
+    <div class="fg"><h3>出品者</h3><div class="opts">${opt("store","","どちらも")}${opt("store","0","個人")}${opt("store","1","ストア")}</div></div>
+    <div class="fg"><h3>除外する言葉</h3><input id="fEx" placeholder="例：ジャンク 空箱" value="${esc(S.ex)}"></div>
+    <div class="fg" id="segImg" ${hasJudge?"":"hidden"}><h3>画像判定（AIの推定）</h3><div class="opts">${opt("img","","すべて")}${opt("img","any","判定あり")}${opt("img","check","要確認")}</div>
+      <div class="gnote" id="imgNote">画像判定は出品画像からのAI推定です。真贋は保証しません。</div></div>
+  </aside>
+  <section>
+    <div class="rhead"><h1>${esc(title())}</h1>${S.lines.length===1?`<button class="favline ${FAVL[S.lines[0]]?"on":""}" data-favl="${esc(S.lines[0])}">${FAVL[S.lines[0]]?"★ お気に入りのライン":"☆ このラインをお気に入り"}</button>`:""}
+      <span class="cnt">表示 ${R.length.toLocaleString()} 件 ／ 全 ${allLive.toLocaleString()} 件</span><span class="upd">更新 ${esc(fmtTime(DATA.generated_at))}</span>
+      <span class="ticons"><button class="ticon" data-tool="soba" aria-label="相場表"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/></svg><span>相場表</span></button><button class="ticon" data-tool="calc" aria-label="利益計算"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M8 6h8M8 11h2M14 11h2M8 15h2M14 15h2M8 19h2M14 19h2"/></svg><span>利益計算</span></button></span>
+      <label class="sortw">並び替え <select id="sort">${SORTS.map(x=>`<option value="${x[0]}" ${S.sort===x[0]?"selected":""}>${x[1]}</option>`).join("")}</select></label>
+      ${MOBILE?'<span class="mnote">スマホは新着1,500件から表示しています（件数もこの中の数です）</span>':""}</div>
+    <div class="ctabs" role="tablist">${[["used","中古",both.used.length],["new","新品・未使用",both.new.length]].map(x=>`<button role="tab" aria-selected="${tab===x[0]}" class="ctab ${tab===x[0]?"on":""}" data-cond="${x[0]}">${x[1]}<small>${x[2].toLocaleString()}件</small></button>`).join("")}</div>
+    ${S.fav?`<div class="act">お気に入りのライン：${Object.keys(FAVL).filter(id=>SOBA_BY_ID[id]).length?Object.keys(FAVL).filter(id=>SOBA_BY_ID[id]).map(id=>`<button data-line="${esc(id)}">${esc(SOBA_BY_ID[id].jp)}</button>`).join(""):"まだありません（ラインの ☆ で登録）"}</div>`:""}
+    ${act.length?`<div class="act mact">${act.map(c=>`<button data-rm="${esc(c[0])}">${esc(c[1])} ×</button>`).join("")}<button class="clr" data-rm="all">すべて解除</button></div>`:""}
+    ${show.length?`<div class="grid" id="grid">${show.map(card).join("")}</div>`:S.fav&&!Object.keys(FAV).length?'<div class="empty"><b>お気に入りはまだありません</b><br>気になる出品の名前の横にある ☆ を押すと、ここに集まります。</div>':`<div class="empty"><b>条件に合う出品がありません</b>${act.length?"<br>条件をはずすと見つかります："+act.map(c=>`<button class="opt" data-rm="${esc(c[0])}" style="margin:6px 3px 0">${esc(c[1])} をはずす</button>`).join(""):""}</div>`}
+    ${pages>1?`<div class="pager">${pg.map(p=>p==="…"?"<span>…</span>":`<button class="${p===S.page?"on":""}" data-pg="${p}">${p}</button>`).join("")}</div>`:""}
+    <button class="fbtn" id="fbtn"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>絞り込み${act.length?`（${act.length}）`:""}</button>
+  </section>
+  <aside class="rpanel">
+    <div class="rbox ${calcOpen()?"":"folded"}" id="rCalcBox"><h3 role="button" tabindex="0" aria-expanded="${calcOpen()}" id="rCalcHead">利益計算（メルカリ）<span class="fold">${calcOpen()?"閉じる ▲":"開く ▼"}</span></h3>${calcForm("r",RP.sell,RP.cost,RP.want)}</div>
+    <div class="rbox rsoba2" id="rSobaBox"><h3>相場表（メルカリ中古の目安）</h3><input class="sbq" id="rSbq" placeholder="ライン名で探す" autocomplete="off" value="${esc(RP.q)}"><div class="rsoba" id="rSbl">${sobaHtml(RP.q)}</div></div>
+  </aside></div>`;
+  tcalc("r");
+  if(wasOpen)$("#side").classList.add("open");
+  $("#side").scrollTop=sideTop; if($("#flList"))$("#flList").scrollTop=listTop;
+  store(sessionStorage,"yahoo_search",S);
+}
+function calcForm(px,sell,cost,want){
+  return `<div class="tcalc"><label for="${px}Sell">売値（メルカリ）</label><input id="${px}Sell" type="number" inputmode="numeric" placeholder="例 12000" value="${esc(sell)}">
+    <label for="${px}Cost">仕入れ（落札額・総額）</label><input id="${px}Cost" type="number" inputmode="numeric" placeholder="例 5000" value="${esc(cost)}">
+    <div id="${px}Out"></div>
+    <label for="${px}Want">ほしい利益</label><input id="${px}Want" type="number" inputmode="numeric" placeholder="例 3000" value="${esc(want)}"><div id="${px}Max" class="cap" style="margin-top:6px"></div>
+    <p class="cap" style="margin:6px 0 0">メルカリの手数料10%（1円未満切り捨て）と送料180円を引いて計算します。</p></div>`;
+}
+/* 利益計算（右の欄・小さい画面・詳細で共通） */
+function tcalc(px){
+  const g=k=>document.getElementById(px+k); if(!g("Sell"))return;
+  const sell=+g("Sell").value, cost=g("Cost").value===""?NaN:+g("Cost").value, want=g("Want").value===""?NaN:+g("Want").value;
+  if(!(sell>0)){g("Out").innerHTML='<div class="cres empty">利益<b>¥ ―</b><div class="cap">売値と仕入れを入れると出ます</div></div>';g("Max").textContent="";return;}
+  const m=mercari(sell), head=`<div class="cap">手取り ¥${yen(m.net)}（手数料 −¥${yen(m.fee)}・送料 −¥${SHIP}）</div>`;
+  if(isNaN(cost))g("Out").innerHTML=head+'<div class="cres empty">利益<b>¥ ―</b></div>';
+  else{const p=m.net-cost;g("Out").innerHTML=head+`<div class="cres ${p<0?"loss":""}">${p<0?"赤字":"利益"}<b>${p<0?"−":""}¥${yen(Math.abs(p))}</b>利益率 ${Math.round(p/sell*1000)/10}%</div>`;}
+  const lim=m.net-(isNaN(want)?0:want);
+  g("Max").innerHTML=isNaN(want)?"":(lim>0?`利益¥${yen(want)}を残すなら、仕入れは <b style="color:var(--deal);font-size:16px">¥${yen(lim)}</b> まで`:"この売値では、ほしい利益は残りません");
+}
+function sobaHtml(f){
+  const q=norm(f||""), rows=SOBA.filter(e=>lineHit(e,q));
+  return CATS.map(c=>{const r=rows.filter(e=>e.cat===c[0]);return r.length?`<div class="sgc">${c[1]}</div>${c[0]==="ring"?'<div class="caution">リングは号数で相場が大きく変わります。分からなければ必ず相談してください。</div>':""}${r.map(e=>`<div class="sgr">${lineThumb(e.id,"m")}<div><b>${esc(e.jp)}</b><span class="sp">${esc(e.price)}</span><div class="pt">${esc(e.point)}</div></div></div>`).join("")}`:"";}).join("")||'<div class="cap" style="padding:10px 0">見つかりません</div>';
 }
 
-// 次のバッチを #grid に追記（既存カードは再生成しない）。残り0で「もっと見る」を隠す
-function appendBatch(){
-  const g=$("#grid");
-  const end=Math.min(shown+pageSize(), RENDERED.length);
-  const frag=document.createDocumentFragment();
-  for(let i=shown;i<end;i++) frag.appendChild(buildCard(RENDERED[i]));
-  g.appendChild(frag);
-  shown=end;
-  const rest=RENDERED.length-shown;
-  const mb=$("#moreBtn");
-  if(rest>0){mb.style.display="block";mb.textContent=`もっと見る（残り${rest}件）`;}
-  else mb.style.display="none";
+/* ── 画面の切り替え ── */
+function view(){const h=location.hash.slice(1);return ["top","guide","alllines"].indexOf(h)>=0?h:"search";}
+function show(){
+  const v=view();
+  ["top","search","guide","alllines"].forEach(k=>{$("#"+k).hidden=k!==v;});
+  document.body.classList.toggle("v-search",v==="search");
+  const lbl=v==="top"?"全ての商品から探す":"特集から探す"; $("#featTop").textContent=lbl; $("#mFeat").textContent=lbl;
+  if(LOAD_ERR&&(v==="top"||v==="alllines"))$("#"+v).innerHTML='<div class="loaderr">データを読み込めませんでした。ページを開き直してください。</div>';
+  else ({top:renderTop,search:renderSearch,guide:renderGuide,alllines:renderAllLines})[v]();
+  syncFavCount();
+}
+function syncFavCount(){const f=Object.keys(FAV).length;$("#favN").textContent=f||"";$("#favN2").textContent=f?`（${f}）`:"";}
+function renderGuide(){
+  const L=DATA?live():[], ex=L.find(o=>o._profit!=null)||L[0];
+  $("#guide").innerHTML=`<section class="sec" style="margin-top:28px"><h2>使い方</h2><p class="lead">ヤフオクに出ているティファニーから、利益が出そうなものを探して入札を予約するまでの流れです。</p>
+  <div class="steps">
+    <div class="step"><h3>探す</h3><p>「特集から探す」の「新着」や「まもなく終了」から見るのがいちばん早いです。ライン名が分かるなら検索窓に入れます（ひらがなでも探せます）。名前が分からないときは「ラインから探す」で写真から選びます。</p><button class="go" data-view="top">特集を見る</button></div>
+    <div class="step"><h3>カードを読む</h3><div class="mini">${ex?card(ex):""}<ul><li><b>いちばん上の太字</b>：ラインの名前</li><li><b>大きい金額</b>：送料を足した、今の総額</li><li><b>緑の「利益の目安」</b>：相場の下限で売れたとき、手数料10%と送料180円を引いて残る額</li><li><b>「相場：要確認」</b>：片耳・トップのみ・素材違いなど、相場がそのまま使えない可能性があります</li><li><b>ラベル</b>：新着（3時間以内）、まもなく終了（24時間以内）、リングの号数、社外チェーン、状態不明</li><li><b>残り時間</b>：赤字は残り1時間未満</li></ul></div></div>
+    <div class="step"><h3>利益を確かめる</h3><p>カードを押すと詳しい画面が開きます。「ほしい利益」を入れると、仕入れ（落札額）をいくらまでにすればよいかが出ます。オークションは値段が上がるので、この上限より高くは入札しないでください。</p></div>
+    <div class="step"><h3>入札を予約する</h3><p>カードか詳しい画面の「入札予約」を押すと、オークファンの画面に移ります。そこで上限の金額を入れて予約します。</p></div>
+    <div class="step"><h3>気になるものを残す</h3><p>カードの ☆ で商品を、「ラインから探す」の ☆ でラインをお気に入りにできます。お気に入りは、この端末のブラウザに保存されます。</p></div>
+  </div>
+  <div class="cautions"><b>気をつけること</b><br>・リングは号数で相場が大きく変わります。分からなければ必ず相談してください。<br>・相場より極端に安いものは、片耳・付属品なし・本物でない可能性があります。<br>・画像判定は出品画像からのAI推定です。真贋は保証しません。<br>・困ったら個別相談のLINEで聞いてください。</div></section>`;
 }
 
-// preserve=true（30秒ライブ更新時）は直前の表示件数を維持。それ以外は初期件数にリセット
-function render(preserve){
-  const d=DATA;
-  const live=d.items.filter(it=>!remaining(it.end_at).ended);   // 終了していない商品
-  const counts={};for(const it of live)counts[it.keyword]=(counts[it.keyword]||0)+1;
-  chips(d.keywords,counts);
-  const w=$("#warn");if(d.warning){w.textContent="⚠ "+d.warning;w.style.display="block";}else w.style.display="none";
+/* ── 詳細 ── */
+let OPEN_ID=null;
+function openDetail(id){
+  const o=BYID[id]; if(!o)return;
+  const r=remain(o), sell=o._range&&!o._unsure?o._range.min:"", lu=lensUrl(o), bl=badgeList(o);
+  const rows=[["相場",o._soba?`${o._soba.price}${o._unsure?`（要確認：${o._unsure}）`:""}`:"なし（自分で確認）"],["状態",o.condition||"不明"],["号数",o.ring_size!=null?`${o.ring_size}号`:""],["出品者",o.is_store?"ストア":"個人"],["即決",o.buynow_price!=null?`¥${yen(o.buynow_price)}`:""],["チェーン",o.aftermarket?"社外品":""],["残り",`${r.t.replace(/^残り/,"")}（入札${o.bids==null?0:o.bids}）`]].filter(x=>x[1]);
+  $("#dlg").innerHTML=`<button class="x" id="dx" aria-label="閉じる">×</button><div class="ph">${photo(o)}</div>
+  <div class="dbody">${bl.length?`<div class="dbadges">${bl.join("")}</div>`:""}<div class="ln2">${esc(lineName(o))}</div><div class="tt">${esc(o.title)}</div>
+    <div class="dprow"><div class="pr">¥${yen(o._total)} <small>${o.free_shipping?"送料無料":o._ship!=null?`送料込（${yen(o.current_price)}＋送料${yen(o.postage)}）`:"＋送料未定"}</small></div>${favBtn(o,"dfav")}</div>
+    <div class="dacts"><a class="bid" href="${esc(safeUrl(yUrl(o)))}" target="_blank" rel="noopener">ヤフオクで見る</a><a class="sub2" href="${esc(safeUrl(aucUrl(o)))}" target="_blank" rel="noopener">入札予約（オークファン）</a>
+      ${lu?`<a class="lens" href="${esc(safeUrl(lu))}" target="_blank" rel="noopener"><span class="lensi">${LENS_SVG}</span>画像と似た商品を検索</a>`:""}</div>
+    <table class="dtbl">${rows.map(x=>`<tr><th>${x[0]}</th><td>${esc(x[1])}</td></tr>`).join("")}</table>
+    ${judgeSig(o)}
+    ${o._unsure?`<div class="note">相場の当てはめを確認してください（${esc(o._unsure)}）。利益は自分で売値を入れて計算してください。</div>`:""}
+    ${o._warn?'<div class="note bad">相場より極端に安い出品です。状態・付属品・本物かどうかを必ず確認してください。</div>':""}
+    <div class="calcbox"><h3>利益計算</h3>${calcForm("c",sell,o._total==null?"":o._total,"1000")}
+      <div class="cap">${sell?"売値は相場の下限を入れています。":""}</div></div></div>`;
+  tcalc("c"); OPEN_ID=o.id;
+  $("#ov").classList.add("open"); lockScroll();
+}
+function closeDetail(){$("#ov").classList.remove("open");OPEN_ID=null;lockScroll();}
 
-  // 画像判定バッジが1件も無いとき（出荷ゲート未開放）は、休眠中の絞り込みと注記を隠す。
-  // 隠した絞り込みが効いたままだと表示0件になるので state.img も既定へ戻す
-  const hasJudge=d.items.some(it=>it.img_tier);
-  const segImg=$("#segImg"), imgNote=$("#imgNote");
-  if(segImg) segImg.style.display=hasJudge?"":"none";
-  if(imgNote) imgNote.style.display=hasJudge?"":"none";
-  if(!hasJudge && state.img){
-    state.img="";
-    $$("#segImg button").forEach(x=>x.classList.toggle("on",x.dataset.v===""));
+/* 詳細などを開いている間は、裏のページを止める */
+let lockedY=null;
+function lockScroll(){
+  const want=$("#ov").classList.contains("open")||$("#toolbg").classList.contains("open")||$("#sheetbg").classList.contains("open");
+  if(want&&lockedY===null){lockedY=window.pageYOffset;document.body.style.top=(-lockedY)+"px";document.body.classList.add("locked");}
+  else if(!want&&lockedY!==null){const y=lockedY;lockedY=null;document.body.classList.remove("locked");document.body.style.top="";window.scrollTo(0,y);}
+}
+
+/* ── 相場表・利益計算の小さい画面（狭い画面） ── */
+function openTool(kind){
+  closeMenu(); $("#toolp").setAttribute("data-kind",kind);
+  if(kind==="soba"){$("#toolT").textContent="相場表（メルカリ中古の目安）";$("#toolB").innerHTML=`<input class="sbq" id="sbq" placeholder="ライン名で探す" autocomplete="off"><div id="sbl">${sobaHtml("")}</div>`;}
+  else{$("#toolT").textContent="利益計算（メルカリ）";$("#toolB").innerHTML=calcForm("t","","","");tcalc("t");}
+  $("#toolp").classList.add("open"); $("#toolbg").classList.add("open"); lockScroll();
+}
+function closeTool(){$("#toolp").classList.remove("open");$("#toolbg").classList.remove("open");lockScroll();}
+function closeMenu(){$("#hmenu").classList.remove("open");}
+function openSheet(o){const s=$("#side");if(s)s.classList.toggle("open",o);$("#sheetbg").classList.toggle("open",o);lockScroll();}
+
+function goSearch(patch){
+  FLQ="";
+  let p=Object.assign({},patch||{});
+  if("line" in p){p.lines=p.line?[p.line]:[];delete p.line;}
+  Object.assign(S,BLANK,{lines:[]},p);
+  $("#q").value=S.q||"";
+  if(location.hash&&location.hash!=="#"&&location.hash!=="#search")location.hash="search"; else show();
+  window.scrollTo(0,0);
+}
+const GO={bids:{sort:"bids"},cheap:{sort:"price_asc"},high:{sort:"price_desc"},favl:{favl:true,sort:"new"},ending:{soon:true,sort:"ending"},new:{nw:true,sort:"new"}};
+
+/* ── 検索窓の候補 ── */
+let SUG=[], SI=-1;
+function suggest(v){
+  if(!DATA)return;
+  const box=$("#sugg"), q=norm(v), tabUsed=S.cond!=="new";
+  const L=live().filter(o=>o._used===tabUsed), cnt={}, ccnt={};
+  L.forEach(o=>{if(o._line)cnt[o._line]=(cnt[o._line]||0)+1;ccnt[o._cat]=(ccnt[o._cat]||0)+1;});
+  let h=""; SUG=[]; SI=-1;
+  const push=it=>{const i=SUG.length;SUG.push(it);return `<button data-si="${i}"><span class="k">${esc(it.k)}</span>${it.kw?`「${esc(it.n)}」${q?"をタイトルから探す":""}`:esc(it.n)}${it.c!=null?`<span class="c">${it.c}件</span>`:""}</button>`;};
+  if(!q){
+    const rec=(load(localStorage,"yahoo_recent",[])||[]).slice(0,3).map(r=>Object.assign({},r,{c:null}));
+    const groups=[["最近の検索",rec],
+      ["出品の多いライン",SOBA.map(e=>({k:"ライン",n:e.jp,c:cnt[e.id]||0,act:{line:e.id}})).filter(x=>x.c>0).sort((a,b)=>b.c-a.c).slice(0,5)],
+      ["カテゴリーから探す",CATS.map(c=>({k:"カテゴリー",n:c[1],c:ccnt[c[0]]||0,act:{cat:c[0]}}))]].filter(g=>g[1].length);
+    groups.forEach(g=>{h+=`<div class="sgh">${g[0]}</div>`;g[1].forEach(it=>{h+=push(it);});});
+  }else{
+    const hit=s=>norm(s).indexOf(q)>=0;
+    CATS.filter(c=>hit(c[1])).forEach(c=>{h+=push({k:"カテゴリー",n:c[1],c:ccnt[c[0]]||0,act:{cat:c[0]}});});
+    SOBA.filter(e=>hit(e.jp)||hit(e.en)||e.aliases.some(hit)).map(e=>({k:"ライン",n:e.jp,c:cnt[e.id]||0,act:{line:e.id}})).filter(x=>x.c>0).sort((a,b)=>b.c-a.c).slice(0,7).forEach(it=>{h+=push(it);});
+    h+=push({k:"キーワード",n:v.trim(),c:L.filter(o=>o._nt.indexOf(q)>=0||(o._line&&norm(SOBA_BY_ID[o._line].jp).indexOf(q)>=0)).length,act:{q:v.trim()},kw:true});
   }
-
-  const prev=shown;
-  RENDERED=filterSort(d.items);                                  // 該当商品（全件分）を保持
-  $("#stat").innerHTML=`表示 <b>${RENDERED.length}</b> / 全 <b>${live.length}</b> 件<br>更新 ${fmtTime(d.generated_at)}`;
-  const g=$("#grid");g.innerHTML="";$("#empty").style.display=RENDERED.length?"none":"block";
-  shown=0;
-  if(preserve && prev>0){                                        // ライブ更新：見えていた件数まで復元
-    do{ appendBatch(); }while(shown<Math.min(prev,RENDERED.length));
-  } else {                                                       // 通常：初期バッチのみ
-    appendBatch();
-  }
-  fixStickyTop();   // チップ描画でヘッダ高が変わるため再計算
+  box.innerHTML=h+'<div class="hint">↑↓で選んで Enter</div>'; box.classList.add("open");
+}
+function pickSug(i){
+  const s=SUG[i]; if(!s)return;
+  const rec=(load(localStorage,"yahoo_recent",[])||[]).filter(r=>!(r.k===s.k&&r.n===s.n));
+  rec.unshift({k:s.k,n:s.n,act:s.act,kw:!!s.kw}); store(localStorage,"yahoo_recent",rec.slice(0,5));
+  $("#sugg").classList.remove("open"); $("#q").value=s.kw?s.n:""; $("#q").blur(); goSearch(s.act);
 }
 
-// 30秒ごと：既存カードの残り時間テキストだけ更新（終了カードは除去）。
-// filterSort も全DOM再生成も走らせない＝スクロール中のカクつきを防ぐ
-function tickRemaining(){
-  document.querySelectorAll("#grid .card").forEach(card=>{
-    const r=remaining(card._endAt);
-    if(r.ended){card.remove();return;}   // 終了カードは取り除く（RENDEREDはspliceしないのでshownは触らない）
-    const el=card.querySelector("[data-rem]");
-    if(el) el.textContent="残り "+(r.text||"—");
-  });
-}
-
-function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),2600);}
-function deb(){clearTimeout(debounce);debounce=setTimeout(load,300);}
-
-$("#fQuery").addEventListener("input",e=>{state.q=e.target.value.trim();deb();});
-$("#fExclude").addEventListener("input",e=>{state.exclude=e.target.value.trim();deb();});
-$("#fMin").addEventListener("input",e=>{state.min=e.target.value;deb();});
-$("#fMax").addEventListener("input",e=>{state.max=e.target.value;deb();});
-$("#fSize").addEventListener("input",e=>{state.size=e.target.value;deb();});
-$$("#segBuy button").forEach(b=>b.addEventListener("click",()=>{state.buynow=b.dataset.v;$$("#segBuy button").forEach(x=>x.classList.toggle("on",x===b));load();}));
-$$("#segStore button").forEach(b=>b.addEventListener("click",()=>{state.store=b.dataset.v;$$("#segStore button").forEach(x=>x.classList.toggle("on",x===b));load();}));
-$$("#segImg button").forEach(b=>b.addEventListener("click",()=>{state.img=b.dataset.v;$$("#segImg button").forEach(x=>x.classList.toggle("on",x===b));load();}));
-$$("#segSort button").forEach(b=>b.addEventListener("click",()=>{state.sort=b.dataset.sort;$$("#segSort button").forEach(x=>x.classList.toggle("on",x===b));load();}));
-
-$("#favBtn").addEventListener("click",()=>{favOnly=!favOnly;$("#favBtn").classList.toggle("on",favOnly);load();});
-// ① もっと見る：次のバッチを追記（render は走らせない＝既存カードを保持）
-$("#moreBtn").addEventListener("click",appendBatch);
-
-// ③ 相場表ボタン：スマホはドロワー(open)、PCは折りたたみ(collapsed)をトグル
-function isNarrow(){return window.matchMedia("(max-width:900px)").matches;}
-$("#guideBtn").addEventListener("click",()=>{
-  const g=$("#guide");
-  if(isNarrow()) g.classList.toggle("open");
-  else g.classList.toggle("collapsed");
-  fixStickyTop();
+/* ── 操作 ── */
+document.addEventListener("click",e=>{
+  const t=e.target;
+  const fv=t.closest("[data-fav]");
+  if(fv){e.preventDefault();e.stopPropagation();const id=fv.getAttribute("data-fav");if(FAV[id])delete FAV[id];else FAV[id]=true;saveFav();
+    document.querySelectorAll(`[data-fav="${CSS.escape(id)}"]`).forEach(b=>{const on=!!FAV[id];b.classList.toggle("on",on);b.textContent=on?"★":"☆";b.setAttribute("aria-pressed",String(on));});
+    syncFavCount(); if(S.fav&&view()==="search"&&!$("#ov").classList.contains("open"))renderSearch(); return;}
+  const fl=t.closest("[data-favl]");
+  if(fl){e.stopPropagation();const id=fl.getAttribute("data-favl");if(FAVL[id])delete FAVL[id];else FAVL[id]=true;saveFavL();
+    const sx={};document.querySelectorAll(".track[id]").forEach(tr=>{sx[tr.id]=tr.scrollLeft;});
+    show();document.querySelectorAll(".track[id]").forEach(tr=>{if(sx[tr.id])tr.scrollLeft=sx[tr.id];});return;}
+  if(t.closest(".plens")||t.closest(".cacts a"))return;            // 写真の検索・ヤフオク・入札予約は、詳細を開かずにそのページへ
+  const vw=t.closest("[data-view]"); if(vw){closeMenu();location.hash=vw.getAttribute("data-view");window.scrollTo(0,0);return;}
+  const sg=t.closest("[data-si]"); if(sg){pickSug(+sg.getAttribute("data-si"));return;}
+  if(!t.closest(".sbox"))$("#sugg").classList.remove("open");
+  const cd=t.closest(".card"); if(cd&&!t.closest(".mini")){openDetail(cd.getAttribute("data-id"));return;}
+  const go=t.closest("[data-go]"); if(go){goSearch(GO[go.getAttribute("data-go")]);return;}
+  const ct=t.closest("[data-cat]"); if(ct){goSearch({cat:ct.getAttribute("data-cat")});return;}
+  const ln=t.closest("[data-line]"); if(ln){goSearch({line:ln.getAttribute("data-line")});return;}
+  if(t.id==="lnPick"){const m=$("#lmenu");m.classList.toggle("open");if(m.classList.contains("open")){$("#lnq").value="";renderLnList();$("#lnq").focus();}return;}
+  const ls=t.closest("[data-lsel]"); if(ls){setLine(ls.getAttribute("data-lsel"));return;}
+  if(!t.closest(".lpick")&&$("#lmenu"))$("#lmenu").classList.remove("open");
+  const nb=t.closest(".navb"); if(nb){const tr=document.getElementById(nb.getAttribute("data-r"));if(tr)tr.scrollLeft+=tr.clientWidth*.9*(+nb.getAttribute("data-d"));return;}
+  const ctb=t.closest("[data-cond]"); if(ctb){S.cond=ctb.getAttribute("data-cond")==="new"?"new":"";S.page=1;renderSearch();return;}
+  const op=t.closest(".opt[data-k]"); if(op){S[op.getAttribute("data-k")]=op.getAttribute("data-v");S.page=1;renderSearch();return;}
+  const rm=t.closest("[data-rm]"); if(rm){const k=rm.getAttribute("data-rm");
+    if(k==="all")Object.assign(S,BLANK,{lines:[],sort:S.sort,cond:S.cond});
+    else if(k.indexOf("line:")===0)S.lines=S.lines.filter(x=>x!==k.slice(5));
+    else if(k==="price"){S.min="";S.max="";}
+    else if(["deal","fav","favl","soon","nw"].indexOf(k)>=0)S[k]=false; else S[k]="";
+    $("#q").value=S.q||"";S.page=1;renderSearch();return;}
+  const pg=t.closest("[data-pg]"); if(pg){S.page=+pg.getAttribute("data-pg");renderSearch();window.scrollTo(0,0);return;}
+  if(t.closest("#fbtn")){openSheet(true);return;}
+  if(t.id==="sheetDone"||t.id==="sheetbg"){openSheet(false);return;}
+  if(t.closest("#hamb")){$("#hmenu").classList.toggle("open");return;}
+  const mi=t.closest("[data-mi]"); if(mi){closeMenu();const k=mi.getAttribute("data-mi");
+    if(k==="fav")goSearch({fav:true});else if(k==="guide"){location.hash="guide";window.scrollTo(0,0);}else featToggle();return;}
+  if(!t.closest(".hwrap"))closeMenu();
+  const tl=t.closest("[data-tool]"); if(tl){openTool(tl.getAttribute("data-tool"));return;}
+  if(t.closest("#toolX")||t.id==="toolbg"){closeTool();return;}
+  if(t.closest("#featTop")){featToggle();return;}
+  if(t.id==="lnMore"){if(LSEL)goSearch({line:LSEL});else{ALQ="";$("#alllines").innerHTML="";location.hash="alllines";window.scrollTo(0,0);}return;}
+  if(t.closest("#home")){e.preventDefault();goSearch({});return;}
+  if(t.closest("#favTop")){goSearch({fav:true});return;}
+  if(t.closest("#rCalcHead")){toggleCalc();return;}
+  if(t.id==="sobaHelp"){sobaHelp();return;}
+  if(t.id==="dx"||t.id==="ov")closeDetail();
 });
-$("#gClose").addEventListener("click",()=>$("#guide").classList.remove("open"));   // ×で閉じる（スマホ）
-$("#gSearch").addEventListener("input",e=>renderGuide(e.target.value));
-
-// ② キーワードチップの開閉トグル（スマホ初期=閉 / PC初期=開）
-const chipsToggleBtn=$("#chipsToggle");
-function setChipsOpen(o){$("#chips").classList.toggle("collapsed",!o);chipsToggleBtn.classList.toggle("on",o);}
-chipsToggleBtn.addEventListener("click",()=>{setChipsOpen($("#chips").classList.contains("collapsed"));fixStickyTop();});
-setChipsOpen(!window.matchMedia("(max-width:640px)").matches);
-
-/* 絞り込みシート（スマホ）の開閉 */
-function openSheet(o){$("#detailFilters").classList.toggle("open",o);$("#sheetBackdrop").classList.toggle("open",o);}
-$("#filterBtn").addEventListener("click",()=>openSheet(true));
-$("#sheetClose").addEventListener("click",()=>openSheet(false));
-$("#sheetBackdrop").addEventListener("click",()=>openSheet(false));
-
-/* ── 利益計算（メルカリ：手数料10% ＋ 送料180円） ── */
-const MERCARI_RATE=0.10, MERCARI_SHIP=180;
-function mercariFee(sell){return Math.floor(sell*MERCARI_RATE);}        // メルカリ手数料
-function mercariProceeds(sell){return sell-mercariFee(sell)-MERCARI_SHIP;} // 手取り
-function calcProfit(){
-  const sell=parseInt($("#cSell").value,10), cost=parseInt($("#cCost").value,10);
-  const box=$("#cResult");
-  if(!(sell>0)||!(cost>=0)||isNaN(cost)){box.innerHTML='<div class="cempty">売値と仕入れを入力すると<br>利益を計算します</div>';return;}
-  const fee=mercariFee(sell), proceeds=mercariProceeds(sell), profit=proceeds-cost;
-  const rate=sell>0?Math.round(profit/sell*1000)/10:0;
-  box.innerHTML=`
-    <div class="crow minus"><span>メルカリ手数料(10%)</span><b>−¥${yen(fee)}</b></div>
-    <div class="crow minus"><span>送料</span><b>−¥${yen(MERCARI_SHIP)}</b></div>
-    <div class="crow minus"><span>仕入れ</span><b>−¥${yen(cost)}</b></div>
-    <div class="crow"><span>メルカリ手取り</span><b>¥${yen(proceeds)}</b></div>
-    <div class="cprofit ${profit<0?'loss':''}">
-      <div class="pl">${profit<0?'赤字':'利益（粗利）'}</div>
-      <div class="pv">${profit<0?'−':''}¥${yen(Math.abs(profit))}</div>
-      <div class="pr">利益率 ${rate}%</div>
-    </div>`;
+function featToggle(){if(location.hash==="#top")goSearch({});else{location.hash="top";window.scrollTo(0,0);}}
+function toggleCalc(){const open=!calcOpen();store(localStorage,"yahoo_calc_open",open);const b=$("#rCalcBox");if(!b)return;b.classList.toggle("folded",!open);$("#rCalcHead").setAttribute("aria-expanded",String(open));$("#rCalcHead .fold").textContent=open?"閉じる ▲":"開く ▼";if(open&&$("#rSell"))$("#rSell").focus();}
+/* 「相場について」：広い画面は右の相場表を光らせ、狭い画面は相場表を開く */
+function sobaHelp(){
+  const box=$("#rSobaBox");
+  if(box&&box.offsetParent!==null){box.classList.remove("flash");void box.offsetWidth;box.classList.add("flash");$("#rSbq").focus();return;}
+  openSheet(false); openTool("soba");
 }
-function calcReverse(){
-  const sell=parseInt($("#cSell").value,10), target=parseInt($("#cTarget").value,10);
-  const out=$("#cRevOut");
-  if(!(sell>0)||!(target>=0)||isNaN(target)){out.className="crevout";out.innerHTML="売値とほしい利益を入れると、<br>仕入れの上限を表示します";return;}
-  const maxCost=mercariProceeds(sell)-target;
-  if(maxCost<0){out.className="crevout";out.innerHTML=`この売値では利益¥${yen(target)}は<br><b>確保できません</b>（手取り¥${yen(mercariProceeds(sell))}）`;return;}
-  out.className="crevout has";
-  out.innerHTML=`仕入れ（落札額）は<br><span class="bigbid">¥${yen(maxCost)}</span> まで<div style="font-size:11px;color:var(--sub);margin-top:4px">この額以下で落札すれば利益¥${yen(target)}以上</div>`;
-}
-function calcAll(){calcProfit();calcReverse();}
-["#cSell","#cCost","#cTarget"].forEach(s=>$(s)&&$(s).addEventListener("input",calcAll));
+let deb=null;
+document.addEventListener("input",e=>{
+  const t=e.target;
+  if(t.id==="q"){suggest(t.value);return;}
+  if(t.id==="lnq"){renderLnList();return;}
+  if(t.id==="fLineQ"){FLQ=t.value;$("#flList").innerHTML=flListHtml();return;}
+  if(t.id==="alq"){ALQ=t.value;renderAllLines();return;}
+  if(t.id==="sbq"){$("#sbl").innerHTML=sobaHtml(t.value);return;}
+  if(t.id==="rSbq"){RP.q=t.value;$("#rSbl").innerHTML=sobaHtml(t.value);return;}
+  if(["tSell","tCost","tWant"].indexOf(t.id)>=0){tcalc("t");return;}
+  if(["cSell","cCost","cWant"].indexOf(t.id)>=0){tcalc("c");return;}
+  if(["rSell","rCost","rWant"].indexOf(t.id)>=0){RP[{rSell:"sell",rCost:"cost",rWant:"want"}[t.id]]=t.value;tcalc("r");return;}
+  const map={fMin:"min",fMax:"max",fSize:"size",fEx:"ex"};
+  if(map[t.id]){S[map[t.id]]=t.value;S.page=1;clearTimeout(deb);deb=setTimeout(()=>{const id=t.id,pos=t.selectionStart;renderSearch();const n=document.getElementById(id);if(n){n.focus();try{n.setSelectionRange(pos,pos);}catch(_){}}},350);}
+});
+document.addEventListener("change",e=>{
+  const t=e.target;
+  if(t.id==="sort"){S.sort=SORT_KEYS.indexOf(t.value)>=0?t.value:"new";S.page=1;renderSearch();return;}
+  const lc=t.getAttribute&&t.getAttribute("data-lchk");
+  if(lc){S.lines=t.checked?S.lines.concat([lc]):S.lines.filter(x=>x!==lc);S.page=1;renderSearch();return;}
+  const fg=t.getAttribute&&t.getAttribute("data-flag");
+  if(fg){S[fg]=t.checked;S.page=1;renderSearch();}
+});
+document.addEventListener("keydown",e=>{
+  if(e.key==="Escape"){closeTool();closeMenu();closeDetail();openSheet(false);if($("#lmenu"))$("#lmenu").classList.remove("open");$("#sugg").classList.remove("open");}
+  if(e.target.id==="rCalcHead"&&(e.key==="Enter"||e.key===" ")){e.preventDefault();toggleCalc();}
+  if(e.target.id==="lnq"&&e.key==="Enter"){const b=document.querySelector("#lnlist [data-lsel]");if(b)setLine(b.getAttribute("data-lsel"));}
+  if(e.target.id==="q"){
+    if(e.isComposing||e.keyCode===229)return;                    // 日本語入力の確定の Enter では検索しない
+    const btns=document.querySelectorAll("#sugg button");
+    if((e.key==="ArrowDown"||e.key==="ArrowUp")&&btns.length){e.preventDefault();SI=(SI+(e.key==="ArrowDown"?1:-1)+btns.length)%btns.length;btns.forEach((b,i)=>b.classList.toggle("on",i===SI));}
+    if(e.key==="Enter"){e.preventDefault();if(SI>=0)pickSug(SI);else if(e.target.value.trim())pickSug(SUG.length-1);}
+  }
+  if(e.key==="Enter"&&e.target.classList&&e.target.classList.contains("card"))openDetail(e.target.getAttribute("data-id"));
+});
+document.addEventListener("focusin",e=>{if(e.target&&e.target.id==="q")suggest(e.target.value);});
+window.addEventListener("hashchange",show);
 
-renderGuide("");
-load();
-fixStickyTop();   // 初期表示時のヘッダ高で sticky 位置を確定（チップ描画後は render() で再計算）
-// 残り時間のライブ更新（30秒ごと再描画）＋ 最新データ取り込み（10分ごと再取得）
-setInterval(()=>{if(!document.hidden && DATA)tickRemaining();},30000);
-setInterval(()=>{if(!document.hidden){DATA=null;load();}},600000);
+/* スマホ・タブレットの検索結果：下に送ると見出しの帯を隠し、上に戻すと見せる */
+(function(){
+  let lastY=window.pageYOffset; const mq=window.matchMedia("(max-width:900px)");
+  window.addEventListener("scroll",()=>{
+    const y=window.pageYOffset, h=document.querySelector("#search:not([hidden]) .rhead");
+    if(h&&mq.matches&&lockedY===null){
+      const hh=document.querySelector("header").offsetHeight; document.documentElement.style.setProperty("--hh",hh+"px");
+      const stuck=h.getBoundingClientRect().top<=hh+1&&y>120;
+      h.classList.toggle("stuck",stuck);
+      if(!stuck)h.classList.remove("hide"); else if(y>lastY+4)h.classList.add("hide"); else if(y<lastY-4)h.classList.remove("hide");
+    }
+    lastY=y;
+  },{passive:true});
+})();
+(function(){const mq=window.matchMedia("(max-width:600px)"),ph=()=>{$("#q").placeholder=mq.matches?"キーワードで探す":"ライン名・キーワードで探す（例：オープンハート、リング）";};ph();
+  try{mq.addEventListener("change",ph);}catch(e){try{mq.addListener(ph);}catch(_){}}})();
+
+/* ── 読み込みと更新 ── */
+function fetchData(){return fetch(DATA_URL+"?t="+Date.now()).then(r=>{if(!r.ok)throw new Error(String(r.status));return r.json();});}
+/* 30秒ごと：表示中のカードの残り時間だけ書き換え、終わった出品を消す */
+function tickRemaining(){
+  document.querySelectorAll(".card[data-end]").forEach(c=>{
+    const o=BYID[c.getAttribute("data-id")]; if(!o)return;
+    const r=remain(o);
+    if(r.ended&&!c.closest(".mini")){c.parentNode.removeChild(c);return;}
+    const el=c.querySelector("[data-rem]"); if(el){el.textContent=`${r.t}・入札${o.bids==null?0:o.bids}`;el.classList.toggle("soon",r.hr);}
+  });
+}
+/* 10分ごと：データを読み直す。条件・ページ・開いている詳細は保つ。入力中は、入力欄を離れてから描き直す */
+let PENDING=false;
+function rerenderKeep(){
+  const a=document.activeElement;
+  if(a&&(a.tagName==="INPUT"||a.tagName==="SELECT")){PENDING=true;return;}
+  PENDING=false;
+  const v=view(), y=window.pageYOffset;
+  if(OPEN_ID&&(!BYID[OPEN_ID]||remain(BYID[OPEN_ID]).ended))closeDetail();
+  if(v==="search")renderSearch(); else if(v==="top")renderTop(); else if(v==="alllines")renderAllLines();
+  if(lockedY===null)window.scrollTo(0,y);
+}
+document.addEventListener("focusout",()=>{if(PENDING)setTimeout(()=>{const a=document.activeElement;if(PENDING&&!(a&&(a.tagName==="INPUT"||a.tagName==="SELECT")))rerenderKeep();},0);});
+function refresh(){
+  fetchData().then(d=>{const keep=[DATA,ITEMS,BYID];DATA=d;try{prep();}catch(err){DATA=keep[0];ITEMS=keep[1];BYID=keep[2];throw err;}LOAD_ERR=false;rerenderKeep();})
+    .catch(err=>{if(window.console)console.error(err);});   // 読み直しに失敗したときは、今の表示のまま
+}
+if(S.q)$("#q").value=S.q;
+show();
+fetchData().then(d=>{DATA=d;prep();}).catch(err=>{DATA=null;LOAD_ERR=true;if(window.console)console.error(err);}).then(show);
+setInterval(()=>{if(!document.hidden&&DATA)tickRemaining();},30000);
+setInterval(()=>{if(!document.hidden&&DATA)refresh();},600000);
+})();
 </script>
 </body>
 </html>

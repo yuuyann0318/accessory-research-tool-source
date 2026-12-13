@@ -4,6 +4,7 @@
 対応ブラウザを下げる新構文が入っていないことを固定する。
 launchd が30分毎にこのファイルをそのまま GitHub Pages へ公開するため、
 壊れた状態・危ない状態をコミットさせない見張りとして置く。
+画面の仕様は docs/specs/002-ui-redesign-port.md。
 """
 import os
 import re
@@ -25,121 +26,185 @@ class IndexHtmlTest(unittest.TestCase):
             cls.html = f.read()
         m = re.search(r"<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)</script>", cls.html)
         cls.js = m.group(1) if m else ""
+        cls.css = cls.html.split("<script")[0]
+        cls.lines = cls.js.split("\n")
+
+    def line_with(self, needle):
+        hits = [l for l in self.lines if needle in l]
+        self.assertTrue(hits, needle)
+        return hits
+
+    # ── エスケープ・リンク ──
+    def test_interpolated_data_is_escaped(self):
+        # 出品・相場表・データから来る値を ${...} で出すときは、必ず esc() を通す
+        fields = (r"\.title\b", r"\.jp\b", r"\.en\b", r"\.price\b", r"\.point\b", r"\.warning\b",
+                  r"\.img_price\b", r"\.img_line\b", r"\.condition\b", r"\.keyword\b", r"\.id\b")
+        for expr in re.findall(r"\$\{([^{}]*)\}", self.js):
+            for f in fields:
+                if re.match(r"\s*(o|e|it|x|DATA)" + f + r"\s*$", expr):
+                    self.fail("esc() を通さずに出している: ${" + expr + "}")
+        # 途中で関数を通す値も、最後に esc() を通す（関数を通しても安全にはならない）
+        data_like = re.compile(r"\b(o|e|it|x|DATA)\.(title|jp|en|price|point|warning|img_price|img_line|condition|keyword)\b"
+                               r"|cleanTitle\(|lineName\(|\btitle\(\)")
+        for expr in re.findall(r"\$\{([^{}]*)\}", self.js):
+            e = expr.strip()
+            if data_like.search(e) and not e.startswith("esc("):
+                self.fail("esc() を通さずに出している: ${" + e + "}")
+        for needle in ("esc(o.title)", "esc(DATA.warning)", "esc(cleanTitle(o.title))", "esc(lineName(o))",
+                       "<h1>${esc(title())}</h1>", "${esc(c[1])} ×</button>", "<td>${esc(x[1])}</td>"):
+            self.assertIn(needle, self.js, needle)
+
+    def test_href_and_src_go_through_safe_url(self):
+        found = re.findall(r'(?:href|src)="\$\{([^}]*)\}', self.js)
+        self.assertTrue(found)
+        for expr in found:
+            self.assertTrue(expr.startswith("esc(safeUrl("), expr)
+        # 文字列の組み立て以外で、ページの移動や新しい窓を作らない
+        for s in ("window.open(", "location.href=", "location.assign(", "location.replace(", ".href=", ".src=",
+                  "innerHTML+=", "insertAdjacentHTML", "document.write"):
+            self.assertNotIn(s, self.js, s)
+
+    def test_new_tab_links_have_noopener(self):
+        tags = [t for t in re.findall(r"<a [^>]*>", self.js) if 'target="_blank"' in t]
+        self.assertTrue(tags)
+        for tag in tags:
+            self.assertIn('rel="noopener"', tag)
+
+    def test_safe_url_only_allows_http(self):
+        self.assertIn('function safeUrl(u){return /^https?:\\/\\//i.test(u||"")?u:"#";}', self.js)
 
     # ── 画像で検索（Google レンズ） ──
-    def test_lens_url_is_encoded_and_sanitized(self):
-        self.assertIn("https://lens.google.com/uploadbyurl?url=", self.js)
-        line = [l for l in self.js.split("\n") if "lens.google.com" in l][0]
+    def test_lens_url_is_encoded_and_uses_original_size(self):
+        line = self.line_with("lens.google.com")[0]
         self.assertIn("encodeURIComponent(", line)
-        self.assertIn("&hl=ja", line)
-        anchor = [l for l in self.js.split("\n") if 'class="a-lens"' in l][0]
-        self.assertIn("esc(safeUrl(lens))", anchor)
-        self.assertIn('rel="noopener"', anchor)
-        self.assertIn('target="_blank"', anchor)
-
-    def test_lens_uses_original_size_url(self):
-        line = [l for l in self.js.split("\n") if "lens.google.com" in l][0]
         self.assertIn('split("?")[0]', line)
+        self.assertIn("&hl=ja", line)
 
-    # ── 画像判定バッジ ──
-    def test_badges_for_each_tier(self):
-        for needle in ('it.img_tier==="high"', 'it.img_tier==="mid"',
-                       'it.img_tier==="conflict"', "sig-img", "sig-imgmid",
-                       "画像判定 ", "画像判定候補 ", "⚠ 画像判定 不一致（要確認）",
-                       "幅・サイズ要確認"):
-            self.assertIn(needle, self.html, needle)
-
-    def test_badge_text_is_escaped(self):
-        block = self.js.split("let imgsig=")[1].split("const cls=")[0]
-        self.assertIn("esc(name)", block)
-        self.assertIn("esc(it.img_price)", block)
-        # タイトル判定があるときは画像判定を出さない（二重表示の防止）
-        self.assertIn("if(!soba && it.img_tier)", block)
-
-    def test_img_pages_rendering_is_gone(self):
-        # Vision 廃止で「同じ画像のページ」は無くなった（CSS も含めて残骸なし）
-        self.assertNotIn("img_pages", self.html)
-        self.assertNotIn("imgpages", self.html)
-        self.assertNotIn("同じ画像のページ", self.html)
-
-    def test_conflict_tooltip_names_both_models(self):
+    # ── 画像判定（AIの推定） ──
+    def test_judge_badges_and_wording(self):
+        for needle in ('o.img_tier==="high"', 'o.img_tier==="mid"', 'o.img_tier==="conflict"',
+                       "sig-img", "sig-imgmid", "画像判定 ${esc(name)}", "画像判定候補 ${esc(name)}",
+                       "参考相場 ${esc(o.img_price)}", "⚠ 画像判定 不一致（要確認）", "幅・サイズ要確認",
+                       "Gemini と Claude の判定が食い違っています"):
+            self.assertIn(needle, self.js, needle)
         self.assertNotIn("Googleの検出", self.html)
-        self.assertIn("Gemini と Claude の判定が食い違っています", self.js)
+        for s in ("img_pages", "imgpages", "同じ画像のページ"):
+            self.assertNotIn(s, self.html, s)
 
-    def _removed_test_img_pages_links_are_escaped(self):
-        block = self.js.split("const links=")[1].split("imgpages=`")[0]
-        self.assertIn("esc(safeUrl(", block)
-        self.assertIn("rel=\"noopener\"", block)
-        self.assertIn("slice(0,3)", self.js)
+    def test_judge_badge_and_filter_use_same_rule(self):
+        # タイトルから相場に当てはまらない出品にだけ出す。カードと絞り込みは同じ関数で決める
+        self.assertIn("const judgeShown=o=>!!o.img_tier&&!o._tm;", self.js)
+        self.assertIn("o._tm=matchSoba(o.title,o.ring_size!=null);", self.js)
+        self.assertIn("if(!judgeShown(o))return", self.js)
+        block = self.js.split("if(S.img){")[1].split("\n")[0]
+        self.assertIn("judgeShown(o)", block)
+        self.assertIn("SOBA_BY_ID[o.img_line]", self.js)
 
-    def test_line_name_comes_from_soba_by_id(self):
-        self.assertIn("SOBA_BY_ID[it.img_line]", self.js)
+    def test_judge_ui_is_hidden_without_badges(self):
+        self.assertIn('id="segImg" ${hasJudge?"":"hidden"}', self.js)
+        self.assertIn('id="imgNote"', self.js)
+        self.assertIn("画像判定は出品画像からのAI推定です。真贋は保証しません。", self.js)
+        self.assertIn("const hasJudge=DATA.items.some(o=>o.img_tier);", self.js)
+        # 隠した絞り込みが効いたままで0件にならないよう、絞り込む前に戻す
+        reset = 'if(!hasJudge&&S.img)S.img="";'
+        self.assertIn(reset, self.js)
+        self.assertLess(self.js.index(reset), self.js.index("const both=filteredBoth()"))
 
-    # ── 絞り込み ──
-    def test_image_filter_segment_and_state(self):
-        self.assertIn('id="segImg"', self.html)
-        self.assertIn('state={keyword:""', self.js)
-        self.assertIn('img:""', self.js)
-        self.assertIn('state.img==="any"', self.js)
-        self.assertIn('state.img==="check"', self.js)
-        # バッジの表示条件（タイトル判定が無い）と絞り込みを一致させている
-        block = self.js.split("if(state.img){")[1].split("return true;")[0]
-        self.assertIn("matchSoba(it.title", block)
-        self.assertIn('$$("#segImg button")', self.js)
+    # ── 今の画面から引き継ぐもの（002 の 3.8） ──
+    def test_mobile_data_switch(self):
+        self.assertIn('const MOBILE=window.matchMedia("(max-width:640px)").matches;', self.js)
+        self.assertIn('const DATA_URL=MOBILE?"data.mobile.json":"data.json";', self.js)
+        self.assertIn("スマホは新着1,500件から表示", self.js)
 
-    # ── 相場表パネル ──
-    def test_disclaimer_note(self):
-        self.assertIn("画像判定は出品画像からのAI推定です。真贋は保証しません。", self.html)
+    def test_favorites_keep_current_storage(self):
+        # 今の画面の ☆ をそのまま引き継ぐ（保存先も形も同じ）
+        self.assertIn('load(localStorage,"yahoo_fav",{})', self.js)
+        self.assertIn('store(localStorage,"yahoo_fav",FAV)', self.js)
+        self.assertIn("FAV[id]=true", self.js)
 
-    def test_guide_image_is_fault_tolerant(self):
-        row = [l for l in self.js.split("\n") if 'class="grow"' in l][0]
-        self.assertIn("onerror=", row)        # gyazo が死んでも壊れ画像を出さない
-        self.assertIn('loading="lazy"', row)
-        self.assertIn("safeUrl(e.img)", row)
+    def test_storage_keys_are_production_names(self):
+        self.assertNotIn("proto2_", self.html)
+        keys = re.findall(r'(?:localStorage|sessionStorage),"([^"]+)"', self.js)
+        self.assertTrue(keys)
+        for key in keys:
+            self.assertTrue(key.startswith("yahoo_"), key)
+
+    def test_timers_warning_and_load_error(self):
+        self.assertIn("setInterval(()=>{if(!document.hidden&&DATA)tickRemaining();},30000);", self.js)
+        self.assertIn("setInterval(()=>{if(!document.hidden&&DATA)refresh();},600000);", self.js)
+        self.assertIn("esc(DATA.warning)", self.js)
+        self.assertIn("データを読み込めませんでした。ページを開き直してください。", self.js)
+        self.assertIn("fmtTime(DATA.generated_at)", self.js)
+
+    def test_unknown_condition_goes_to_used_tab(self):
+        self.assertIn('o._used=o.condition!=="新品・未使用";', self.js)
+        self.assertIn("状態不明", self.js)
+
+    def test_default_sort_is_new(self):
+        self.assertIn('sort:"new",page:1}', self.js)
+
+    # ── 利益の計算は1つ（002 の 3.4） ──
+    def test_single_profit_formula(self):
+        self.assertIn("const FEE_RATE=0.10, SHIP=180;", self.js)
+        self.assertIn("function mercari(sell){const fee=Math.floor(sell*FEE_RATE);return {fee:fee,net:sell-fee-SHIP};}", self.js)
+        self.assertEqual(self.js.count("function mercari("), 1)
+        self.assertEqual(self.js.count("FEE_RATE"), 2)   # 定義と mercari の中だけ。別の式を作らない
+        self.assertIn("mercari(o._range.min).net-o._total", self.js)
+
+    # ── 仮の機能・試作の仕掛けを持ち込まない（002 の 3.7・3.9） ──
+    def test_no_provisional_features(self):
+        for word in ("講師", "お知らせ", "レベル", "試作", "_fav0", "sprite_index", "lines_index",
+                     "lines.jpg", "loom"):
+            self.assertNotIn(word, self.html, word)
+
+    def test_search_box_and_ime(self):
+        # 日本語入力の確定の Enter で検索しない。条件を変えたら検索窓の文字も合わせる
+        self.assertIn("if(e.isComposing||e.keyCode===229)return;", self.js)
+        self.assertGreaterEqual(self.js.count('$("#q").value=S.q||"";'), 2)
+
+    def test_reload_keeps_old_data_on_bad_data(self):
+        self.assertIn("catch(err){DATA=keep[0];ITEMS=keep[1];BYID=keep[2];throw err;}", self.js)
+
+    def test_no_names_in_comments(self):
+        # 公開されるファイルに、人や他社の名前を含む作業メモを残さない
+        for word in ("さんFB", "ZOZO", "ゾゾ"):
+            self.assertNotIn(word, self.html, word)
 
     # ── 互換性・安全 ──
     def test_no_newer_syntax_than_existing(self):
-        # 既存は ?? (ES2020) まで。?. や ??= 等を増やさない（古い端末を切り捨てない）
-        self.assertNotIn("?.", self.js)
-        self.assertNotIn("??=", self.js)
-        self.assertNotIn("||=", self.js)
-        self.assertNotIn("&&=", self.js)
+        # 古い端末を切り捨てない。?. や ??= 等、正規表現の後読み・名前付きグループを使わない
+        for s in ("?.", "??=", "||=", "&&=", "(?<", ".at(", "replaceAll(", "structuredClone(", "findLast(",
+                  ".hasOwn(", "toSorted(", "catch{"):
+            self.assertNotIn(s, self.js, s)
+
+    def test_no_css_that_breaks_old_safari(self):
+        css = re.sub(r"@supports[^{]*\{[^{}]*\{[^{}]*\}\s*\}", "", self.css)   # @supports で囲んだものは除く
+        for s in (":has(", "aspect-ratio", "inset:", "overflow-x:clip"):
+            self.assertNotIn(s, css, s)
 
     def test_no_external_resources(self):
-        # 外部CDN・Webフォント・外部JSを増やさない（画像は data/同一ドメインのみ）
+        # 外部CDN・Webフォント・外部JSを増やさない（外から読むのは画像だけ）
         for tag in re.findall(r"<(?:script|link)[^>]*>", self.html):
             m = re.search(r'(?:src|href)="([^"]+)"', tag)
             if m:
                 self.assertFalse(m.group(1).startswith("http"), tag)
+        self.assertNotIn("@import", self.css)
+        self.assertNotIn("url(http", self.css)
 
-    # ── 休眠機能を見せない（2026-10-21 監査1） ──────────────────
-    def test_judge_filter_and_note_have_ids(self):
-        self.assertIn('id="segImg"', self.html)
-        self.assertIn('id="imgNote"', self.html)
+    def test_line_thumbnail_is_fault_tolerant(self):
+        line = self.line_with("safeUrl(e.img)")[0]
+        self.assertIn("onerror=", line)
+        self.assertIn('loading="lazy"', line)
+        self.assertIn("esc(safeUrl(e.img))", line)
 
-    def test_judge_ui_is_hidden_without_badges(self):
-        # img_tier を持つ item が1件も無ければ、絞り込みも注記も display:none
-        self.assertIn("const hasJudge=d.items.some(it=>it.img_tier);", self.js)
-        self.assertIn('segImg.style.display=hasJudge?"":"none"', self.js)
-        self.assertIn('imgNote.style.display=hasJudge?"":"none"', self.js)
-
-    def test_hidden_judge_filter_is_reset(self):
-        # 隠した絞り込みが残って表示0件にならないよう state.img を戻す
-        self.assertIn('if(!hasJudge && state.img){', self.js)
-        self.assertIn('state.img="";', self.js)
-        # 判定の有無を見てから絞り込みをかける（順序が逆だと0件になる）
-        self.assertLess(self.js.index("const hasJudge="),
-                        self.js.index("RENDERED=filterSort("))
+    def test_product_photos_are_lazy(self):
+        line = self.line_with("esc(safeUrl(u))")[0]
+        self.assertIn('loading="lazy"', line)
+        self.assertIn("onerror=", line)
 
     def test_single_inline_script(self):
         self.assertEqual(len(re.findall(r"<script(?![^>]*\bsrc=)", self.html)), 1)
         self.assertIn('<script src="price_guide.js"></script>', self.html)
-
-    def test_lens_button_is_full_width_row(self):
-        # 3列はカード幅(約135px)でラベルが折り返したため、2列＋全幅2段目にしている
-        css = self.html.split("<script")[0]
-        self.assertIn(".acts{display:grid;grid-template-columns:1fr 1.1fr", css)
-        self.assertIn(".acts .a-lens{grid-column:1 / -1}", css)
 
 
 if __name__ == "__main__":
