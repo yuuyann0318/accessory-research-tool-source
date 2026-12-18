@@ -66,8 +66,7 @@ body.v-search .bar{max-width:1400px}
 .track>.card,.track>.lnwrap{flex:0 0 170px;scroll-snap-align:start}
 .navb{position:absolute;top:70px;width:32px;height:56px;border:1px solid var(--line);background:rgba(255,255,255,.95);cursor:pointer;font-size:16px;z-index:3}
 .navb.prev{left:-12px}.navb.next{right:-12px}
-@media(min-width:1292px){.navb.prev{left:-44px}.navb.next{right:-44px}}   /* (1292-1240)/2+18=44：これより狭いと画面の外にはみ出す */
-@media(min-width:1100px){#top .track>.card,#top .track>.lnwrap{flex-basis:calc((100% - 75px)/6)}}
+@media(min-width:1100px){.navb.prev{left:-44px}.navb.next{right:-44px}#top .track>.card,#top .track>.lnwrap{flex-basis:calc((100% - 75px)/6)}}
 .cats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 .cat{border:0;background:none;cursor:pointer;text-align:left;padding:0}
 .cat .ph{padding-top:56.25%}
@@ -749,7 +748,7 @@ function renderGuide(){
   $("#guide").innerHTML=`<section class="sec" style="margin-top:28px"><h2>使い方</h2><p class="lead">ヤフオクに出ているティファニーから、利益が出そうなものを探して入札を予約するまでの流れです。</p>
   <div class="steps">
     <div class="step"><h3>探す</h3><p>「特集から探す」の「新着」や「まもなく終了」から見るのがいちばん早いです。ライン名が分かるなら検索窓に入れます（ひらがなでも探せます）。名前が分からないときは「ラインから探す」で写真から選びます。</p><button class="go" data-view="top">特集を見る</button></div>
-    <div class="step"><h3>カードを読む</h3><div class="mini">${ex?card(ex):""}<ul><li><b>いちばん上の太字</b>：ラインの名前</li><li><b>大きい金額</b>：送料を足した、今の総額</li><li><b>緑の「利益の目安」</b>：今の入札額（送料込み）のまま落札でき、相場の下限で売れたとき、手数料10%と送料180円を引いて残る額。終わり際に値段が上がると、利益は減ります</li><li><b>「相場：要確認」</b>：片耳・トップのみ・素材違いなど、相場がそのまま使えない可能性があります</li><li><b>ラベル</b>：新着（3時間以内）、まもなく終了（24時間以内）、リングの号数、社外チェーン、状態不明</li><li><b>残り時間</b>：赤字は残り1時間未満</li></ul></div></div>
+    <div class="step"><h3>カードを読む</h3><div class="mini">${ex?card(ex):""}<ul><li><b>いちばん上の太字</b>：ラインの名前</li><li><b>大きい金額</b>：送料を足した、今の総額</li><li><b>緑の「利益の目安」</b>：相場の下限で売れたとき、手数料10%と送料180円を引いて残る額</li><li><b>「相場：要確認」</b>：片耳・トップのみ・素材違いなど、相場がそのまま使えない可能性があります</li><li><b>ラベル</b>：新着（3時間以内）、まもなく終了（24時間以内）、リングの号数、社外チェーン、状態不明</li><li><b>残り時間</b>：赤字は残り1時間未満</li></ul></div></div>
     <div class="step"><h3>利益を確かめる</h3><p>カードを押すと詳しい画面が開きます。「ほしい利益」を入れると、仕入れ（落札額）をいくらまでにすればよいかが出ます。オークションは値段が上がるので、この上限より高くは入札しないでください。</p></div>
     <div class="step"><h3>入札を予約する</h3><p>カードか詳しい画面の「入札予約」を押すと、オークファンの画面に移ります。そこで上限の金額を入れて予約します。</p></div>
     <div class="step"><h3>気になるものを残す</h3><p>カードの ☆ で商品を、「ラインから探す」の ☆ でラインをお気に入りにできます。お気に入りは、この端末のブラウザに保存されます。</p></div>
@@ -803,7 +802,6 @@ function goSearch(patch){
   let p=Object.assign({},patch||{});
   if("line" in p){p.lines=p.line?[p.line]:[];delete p.line;}
   Object.assign(S,BLANK,{lines:[],cond:S.cond},p);
-  if(DATA&&!("cond" in p)){const b=filteredBoth();if(S.cond==="new"?(!b.new.length&&b.used.length):(!b.used.length&&b.new.length))S.cond=S.cond==="new"?"":"new";}   // 特集から開いて今のタブが0件なら、出品のあるタブを開く
   $("#q").value=S.q||"";
   if(location.hash&&location.hash!=="#"&&location.hash!=="#search")location.hash="search"; else show();
   window.scrollTo(0,0);
