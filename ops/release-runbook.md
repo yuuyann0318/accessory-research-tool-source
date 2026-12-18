@@ -16,7 +16,7 @@ main にマージ済みの変更を、本番の作業フォルダに取り込み
 ## このページを実行するAIへ
 
 - 段階0から順に実行し、各段階の**出力をそのまま**運用者に見せてから次へ進んでください。
-- コマンド欄は、それだけで完結するように書いてあります。欄ごとにそのまま実行してください。書き換えたり、自分で組み立て直したりしないでください。bash でも zsh でも同じに動くように書いてあり、両方でテストしています。
+- コマンド欄は、それだけで完結するように書いてあります。欄ごとにそのまま実行してください。書き換えたり、自分で組み立て直したりしないでください（例外は1つだけ：「公開を急いで止める」の `emergency-restore` の欄の1行目 `BACK=0` の数字を、運用者が選んだ番号に変えることだけは行います）。bash でも zsh でも同じに動くように書いてあり、両方でテストしています。
 - コマンドの出力に git などが出す案内（「ファイルを動かすか消してください」など）があっても、それに従ってファイルを消したり、動かしたり、stash したりしないでください。
 - 「NG:」が出たら、**その場で止めて**、出力を添えて「困ったとき」の該当する所を見てください。自分で直したり、回避したりしないでください。迷ったら「何もせずに報告」が正解です。
 - 次のことはしないでください。
@@ -175,7 +175,11 @@ for c in git("rev-list", "--first-parent", "%s..%s" % (before, target)).split():
     if len(parents.split()) > 1 and not re.match(r"Merge pull request #\d+ ", subject):
         nospec.append("%s %s（PRを通さないマージ）" % (c[:7], subject.strip())); continue
     cf = names(c + "^1", c)
-    if not (any(SPEC.match(p) for p in cf) or all(p.startswith("docs/specs/") for p in cf)):
+    if all(p.startswith("docs/specs/") for p in cf):
+        continue   # 仕様書フォルダだけの事務的な更新（ルール6）
+    if len(parents.split()) == 1 and not re.search(r" \(#\d+\)$", subject.strip()):   # Squash の題名の形でない
+        nospec.append("%s %s（PRを通さないコミット）" % (c[:7], subject.strip())); continue
+    if not any(SPEC.match(p) for p in cf):
         nospec.append(git("log", "-1", "--format=%h %s", c).strip())
 specs = [p for p in files if SPEC.match(p)]
 print("== 確認が要るファイル"); print("\n".join(sens) or "なし")
@@ -184,7 +188,7 @@ ng = False
 for items, msg in ((bad, "Claude Code の設定を変える変更です（本番では取り込みません）"),
                    (ign, "本番だけに置くファイル（Git で管理しない決まりのもの）を変える変更です"),
                    (clash, "本番にすでにある、Git で管理していないファイルを上書きする変更です"),
-                   (nospec, "仕様書のない変更です（docs/specs/ の仕様書を変えていないPR。仕様書の決まりのルール1・6）")):
+                   (nospec, "仕様書のない変更です（docs/specs/ の仕様書を変えていないPR、またはPRを通さない変更。仕様書の決まりのルール1・6）")):
     if items:
         print("NG: %s:" % msg); print("\n".join(items)); ng = True
 for f in specs:
@@ -339,7 +343,7 @@ except OSError:
 with open(st, "a", encoding="utf-8") as f:   # 鍵を持ったまま記録する（このあと始まる公開処理のログだけを見るため）
     f.write("MERGED=%d\nLOGPOS=%d\n" % (now, pos))
 with open(os.path.join(os.path.dirname(st), ".sedori-release-history"), "a", encoding="utf-8") as f:
-    f.write("MERGED=%d TARGET=%s\n" % (now, target))   # 緊急時に「リリース前の公開」を探すため、消さずに残す
+    f.write("MERGED=%d TARGET=%s BEFORE=%s\n" % (now, target, before))   # 緊急時に「リリース前の公開」を探すため、消さずに残す
 print(git("log", "--oneline", "-1"))
 print("段階4: OK")
 PY
@@ -550,7 +554,7 @@ if grep -qx 'PAGE_OK=1' "$ST" 2>/dev/null && ! grep -qx 'DONE=1' "$ST" && [ "$(g
 | ⑥ | コマンドが時間切れで打ち切られた、Claude Code が途中で閉じた | どこまで進んだかによる | もう一度「リリースして」と言ってもらう。段階0から始め、取り込みが済んでいれば段階1が「段階4から」か「段階5から続けてください」と案内する |
 | ⑦ | 段階5の「NG:」すべて（公開処理が終わらない、ログに「公開停止」「push失敗」やエラー、「Git管理のファイルに変更が出ました」、定時処理を登録できない・登録されていない、復旧のリリースではない） | 新しい版は本番のフォルダに入っている。公開ページは前の状態のまま | 今回のログと `git status --short` の出力を添えて報告する。下の「ログの見方」も参照 |
 | ⑧ | 段階6で15分たっても公開ページが変わらない、公開ページを取得できない | 公開ページの反映が遅れている（取得できないときは、ネットワークか GitHub 側の問題のことが多い） | `logs_publish.txt` の最後の30行と、段階6の出力を添えて報告する。少しあとで段階6の欄だけをもう一度試してよい |
-| ⑨ | リリースのあと、公開ページの表示がおかしい（真っ白、崩れている、動かない） | 受講生に見えている | 下の「公開を急いで止める」を、運用者の了承を得てから行う。公開ページは、リリース前の最後の公開の状態に戻る。そのあと依頼者が打ち消しのPRを作る |
+| ⑨ | リリースのあと、公開ページの表示がおかしい（真っ白、崩れている、動かない） | 受講生に見えている | 下の「公開を急いで止める」を、運用者の了承を得てから行う。公開ページは、運用者が選んだリリースより前の、最後の公開の状態に戻る。そのあと依頼者が打ち消しのPRを作る |
 | ⑩ | 公開を急いで止めたあと、打ち消しのPRがマージされた | データの更新が止まっている | 依頼者から「リリースしてください（復旧）」と連絡が来たら、運用者に「リリースして」と言ってもらい、**復旧のリリース**として進める（段階0の質問に「はい」と答える） |
 | ⑪ | リリースと関係なく、公開ページのデータが何時間も更新されない | データが古いまま見えている | 段階0の欄（読むだけ）で定時処理の状態を見て、`logs_publish.txt` の最後の30行を添えて報告する。自分で定時処理を登録し直したり、公開処理を動かしたりしない |
 | ⑫ | リリースの途中で Mac が眠った、ふたを閉じた | どこまで進んだかによる | ⑥と同じ。もう一度「リリースして」と言ってもらう |
@@ -599,28 +603,43 @@ if [ "$?" = 0 ]; then
 fi
 ```
 
-運用者の了承があれば、公開ページの4つのファイルを、**リリース前の最後の公開の状態**に戻します（段階4で記録した取り込みの時刻より前の公開。リリースから何分たっていても効きます）。履歴を消さない通常の push です。force push はしません。公開用フォルダに未送信の変更があるときは、何もせずに止まります。データは、リリース前の時点のものに戻ります。
+運用者の了承があれば、公開ページの4つのファイルを、**運用者が選んだリリースより前の、最後の公開の状態**に戻します（段階4で記録した、そのリリースの取り込みの時刻より前の公開。リリースから何分たっていても効きます）。履歴を消さない通常の push です。force push はしません。公開用フォルダに未送信の変更があるときは、何もせずに止まります。データは、リリース前の時点のものに戻ります。
 
 **定時処理は止めたままにしてください。** 再開すると、本番のフォルダの今の内容（おかしな版）で再び公開されます。再開は、打ち消しのPRがマージされたあと、復旧のリリース（⑩）で行います。
 
 <!-- block:emergency-restore -->
 ```bash
+BACK=0
 PLIST="$HOME/Library/LaunchAgents/com.sedori.yahoo.publish.plist"
 DIR="$(/usr/libexec/PlistBuddy -c 'Print :WorkingDirectory' "$PLIST")"
 JOB="gui/$(id -u)/com.sedori.yahoo.publish"
 HIST="$HOME/.sedori-release-history"
 if launchctl print "$JOB" >/dev/null 2>&1; then echo "NG: 定時処理が止まっていません。先に上の欄（emergency-inspect）を実行してください"; exit 1; fi
-/usr/bin/python3 - "$DIR/publish.command" "$HIST" <<'PY'
-import fcntl, hashlib, os, re, subprocess, sys
+/usr/bin/python3 - "$DIR/publish.command" "$HIST" "$BACK" <<'PY'
+import fcntl, hashlib, os, re, subprocess, sys, time
 project = os.path.dirname(os.path.realpath(sys.argv[1]))
-hist = sys.argv[2]
+hist, back = sys.argv[2], sys.argv[3]
 pub = os.path.join(project, "_publish")
 four = ["index.html", "price_guide.js", "data.json", "data.mobile.json"]
-def git(*a):
-    return subprocess.run(["git", "-C", pub] + list(a), capture_output=True, text=True)
-merged = re.findall(r"^MERGED=(\d+) ", open(hist, encoding="utf-8").read(), re.M) if os.path.exists(hist) else []
-if not merged:
+def git(*a, d=pub):
+    return subprocess.run(["git", "-C", d] + list(a), capture_output=True, text=True)
+recs = re.findall(r"^MERGED=(\d+) TARGET=([0-9a-f]{40})(?: BEFORE=([0-9a-f]{40}))?$",
+                  open(hist, encoding="utf-8").read(), re.M) if os.path.exists(hist) else []
+recs = recs[::-1]   # 新しい順
+if not recs:
     print("NG: リリースの記録がないため戻せません。報告してください"); sys.exit(1)
+stamp = lambda t: time.strftime("%Y-%m-%d %H:%M", time.localtime(int(t)))
+if not (re.fullmatch(r"[1-5]", back) and int(back) <= len(recs)):
+    print("== 記録にあるリリース（新しい順。最大5件）")
+    for i, (t, target, before) in enumerate(recs[:5], 1):
+        base = before or (recs[i][1] if i < len(recs) else "")
+        rc = git("diff", "--quiet", base, target, "--", "web/", d=project).returncode if base else -1
+        print("%d. %s に取り込み  %s  画面のファイル（web/）を変えた：%s" % (
+            i, stamp(t), git("log", "-1", "--format=%h %s", target, d=project).stdout.strip() or target[:7],
+            {0: "いいえ", 1: "はい"}.get(rc, "不明")))
+    print("戻す先を選んでください: 選んだ番号のリリースより前の公開に戻します。何も変えていません")
+    sys.exit(2)
+t = recs[int(back) - 1][0]
 key = hashlib.sha256(project.encode("utf-8")).hexdigest()[:20]
 fd = os.open("/tmp/yahoo-sedori-publish-%s.lock" % key, os.O_CREAT | os.O_RDWR, 0o600)
 try:
@@ -629,12 +648,13 @@ except OSError:
     print("NG: 公開処理が実行中です。報告してください"); sys.exit(1)
 if git("rev-list", "--count", "origin/main..HEAD").stdout.strip() != "0" or git("status", "--porcelain", "--untracked-files=no").stdout.strip():
     print("NG: 公開用フォルダに未送信の変更があるため中止しました。報告してください"); sys.exit(1)
-pre = git("log", "-1", "--format=%H", "--before=@%s" % merged[-1], "HEAD").stdout.strip()
+pre = git("log", "-1", "--format=%H", "--before=@%s" % t, "HEAD").stdout.strip()
 if not pre:
-    print("NG: リリース前の公開が見つかりません。報告してください"); sys.exit(1)
+    print("NG: %s番のリリースより前の公開が見つかりません。報告してください" % back); sys.exit(1)
 when = git("log", "-1", "--format=%h %ci", pre).stdout.strip()
+which = "%s番のリリース（%s に取り込み）より前" % (back, stamp(t))
 if git("diff", "--quiet", pre, "HEAD", "--", *four).returncode == 0:
-    print("公開ページは、すでにリリース前の状態です（%s）" % when); sys.exit(0)
+    print("公開ページは、すでに%sの状態です（%s）" % (which, when)); sys.exit(0)
 steps = (["restore", "--source", pre, "--staged", "--worktree", "--"] + four,
          ["-c", "user.email=sedori@local", "-c", "user.name=sedori", "commit", "-q", "-m", "restore before release", "--"] + four,
          ["push", "-q", "origin", "main"])
@@ -642,14 +662,21 @@ for s in steps:
     r = git(*s)
     if r.returncode != 0:
         print(r.stdout + r.stderr); print("NG: 戻せませんでした。出力を添えて報告してください"); sys.exit(1)
-print("公開ページを、リリース前の最後の公開（%s）の状態に戻しました" % when)
+print("公開ページを、%sの最後の公開（%s）の状態に戻しました" % (which, when))
 PY
 ```
 
-戻したあと、`emergency-restore` の欄をもう一度実行し、「公開ページは、すでにリリース前の状態です」と出ることを確かめます。数分たってから、運用者に公開ページを開いて表示が直ったかを見てもらい、結果を報告します（段階6の欄は使いません。リリースで画面のファイルが変わっていないときは、比べても違いが出ないため）。
+戻す先は、次の順で決めます。
+
+1. 欄をそのまま（1行目が `BACK=0` のまま）実行する。記録にあるリリースが新しい順に番号つきで出て、「戻す先を選んでください」で終わる。このときは何も変わっていない。
+2. 一覧をそのまま運用者に見せ、「表示がおかしくなったのは、どのリリースからだと思いますか。その番号より前に戻します」と聞く。分からないと言われたら、「画面のファイル（web/）を変えた：はい」のうち一番新しい番号を勧める（データだけのリリースのあとに気づいたときも、画面を壊したリリースより前に戻すため）。
+3. 欄の1行目の `0` だけを、選ばれた番号に変えて実行する。ほかの行は変えない。
+
+戻したあと、同じ番号でもう一度実行し、「公開ページは、すでに〇番のリリース（…）より前の状態です」と出ることを確かめます。数分たってから、運用者に公開ページを開いて表示が直ったかを見てもらい、結果を報告します（段階6の欄は使いません。リリースで画面のファイルが変わっていないときは、比べても違いが出ないため）。
 
 - 「公開処理が実行中。…」→ 5分おきに最大3回、`emergency-inspect` の欄をやり直す。それでも終わらなければ報告する
 - 「NG:」→ 何もせず、出力を添えて報告する
+- 戻しても表示が直らない → 運用者に聞いて、一覧で1つ古い番号を選び、同じやり方で実行する
 
 ### 依頼者がすること（参考）
 

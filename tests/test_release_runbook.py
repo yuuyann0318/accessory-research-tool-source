@@ -141,7 +141,9 @@ class RunbookTextTest(unittest.TestCase):
     def test_emergency_restores_pre_release_state(self):
         # 直前の1回を打ち消すのではなく、リリース前の最後の公開に戻す（何分たっても効く）
         r = self.b["emergency-restore"]
-        self.assertIn('"--before=@%s" % merged[-1]', r)
+        self.assertIn('"--before=@%s" % t', r)
+        self.assertTrue(r.startswith("BACK=0\n"))   # 戻す先は運用者が選ぶ。選ぶまでは何も変えない
+        self.assertIn("`emergency-restore` の欄の1行目 `BACK=0` の数字を、運用者が選んだ番号に変えることだけは行います", self.text)
         self.assertIn('"rev-list", "--count", "origin/main..HEAD"', r)
         self.assertIn("fcntl.LOCK_EX | fcntl.LOCK_NB", r)
         self.assertIn('then echo "NG: 定時処理が止まっていません', r)
@@ -301,7 +303,14 @@ class RunbookSandboxTest(unittest.TestCase):
                            capture_output=True, text=True, timeout=240)
         return p.stdout + p.stderr
 
-    def publish_change(self, files, message="feat: テスト用の変更"):
+    def run_restore(self, back):
+        body = self.b["emergency-restore"]
+        self.assertTrue(body.startswith("BACK=0\n"))
+        p = subprocess.run(self.SHELL + ["BACK=%d\n" % back + body[len("BACK=0\n"):]], cwd=self.prod, env=self.env,
+                           capture_output=True, text=True, timeout=240)
+        return p.stdout + p.stderr
+
+    def publish_change(self, files, message="feat: テスト用の変更 (#99)"):
         """偽の GitHub の main に、変更を1つ積む。"""
         work = os.path.join(self.root, "work")
         if not os.path.exists(work):
@@ -495,14 +504,14 @@ class RunbookSandboxTest(unittest.TestCase):
         self.assertIn("feat: 仕様書なしの変更", out)
 
     def test_revert_needs_a_line_in_the_original_spec(self):
-        self.publish_change({"web/index.html": "<!-- revert -->\n"}, 'Revert "feat: something"')
+        self.publish_change({"web/index.html": "<!-- revert -->\n"}, 'Revert "feat: something" (#98)')
         self.run_block("stage1")
         self.assertIn("NG: 仕様書のない変更です", self.run_block("stage2"))   # 題名だけでは通らない
 
     def test_revert_with_spec_line_passes(self):
         self.publish_change({"web/index.html": "<!-- revert -->\n",
                              "docs/specs/999-sandbox.md": "\n| 2026-12-13 | 打ち消した | 表示の不具合 |\n"},
-                            'Revert "feat: something"')
+                            'Revert "feat: something" (#98)')
         self.run_block("stage1")
         out = self.run_block("stage2")
         self.assertNotIn("NG:", out)
@@ -639,7 +648,7 @@ class RunbookSandboxTest(unittest.TestCase):
     def test_second_emergency_stop_blocks_stale_recovery(self):
         # 復旧のリリースで登録し直したが、まだ表示がおかしく、もう一度急いで止めた
         os.remove(os.path.join(self.root, "launchd", "registered"))
-        self.publish_change(self.spec_change(), 'Revert "feat: broken"')
+        self.publish_change(self.spec_change(), 'Revert "feat: broken" (#98)')
         self.run_block("stage1")
         self.run_block("mark-recover")
         self.ready_to_merge()
@@ -674,13 +683,29 @@ class RunbookSandboxTest(unittest.TestCase):
         self.assertIn("PRを通さないマージ", out)
         self.assertNotIn("段階2: 表示しました", out)
 
+    def test_direct_push_with_spec_stops(self):
+        # コードと仕様書を1つのコミットにして main に直接 push（PRを通さない）しても止まる
+        self.publish_change(self.spec_change(), "feat: 直接 push")
+        self.run_block("stage1")
+        out = self.run_block("stage2")
+        self.assertIn("feat: 直接 push（PRを通さないコミット）", out)
+        self.assertNotIn("段階2: 表示しました", out)
+
+    def test_squash_merge_title_passes_and_spec_only_push_passes(self):
+        self.publish_change(self.spec_change(), "feat: Squash でマージ (#12)")
+        self.publish_change({"docs/specs/999-sandbox.md": "\nPR番号を記入\n"}, "docs: PR番号を記入")   # 事務的な更新
+        self.run_block("stage1")
+        out = self.run_block("stage2")
+        self.assertNotIn("NG:", out)
+        self.assertIn("段階2: 表示しました", out)
+
     def test_case_only_rename_is_not_an_overwrite(self):
         self.publish_change(self.spec_change())
         work = os.path.join(self.root, "work")
         self.git("-C", work, "mv", "README.md", "Readme.md")
         with open(os.path.join(work, "docs/specs/999-sandbox.md"), "a", encoding="utf-8") as f:
             f.write("x\n")
-        self.git("-C", work, "commit", "-q", "-am", "docs: 名前の大文字小文字だけを変える")
+        self.git("-C", work, "commit", "-q", "-am", "docs: 名前の大文字小文字だけを変える (#97)")
         self.git("-C", work, "push", "-q", "origin", "HEAD:main")
         self.run_block("stage1")
         out = self.run_block("stage2")
@@ -705,7 +730,7 @@ class RunbookSandboxTest(unittest.TestCase):
     def test_recovery_release(self):
         os.remove(os.path.join(self.root, "launchd", "registered"))
         open(os.path.join(self.root, "launchd", "disabled"), "w").close()   # 緊急時に「止めた印」を付けた
-        target = self.publish_change(self.spec_change(), 'Revert "feat: broken"')
+        target = self.publish_change(self.spec_change(), 'Revert "feat: broken" (#98)')
         out = self.run_block("stage0")
         self.assertIn("段階0: OK", out)
         self.assertIn("定時処理: 止めた印あり", out)
@@ -764,14 +789,61 @@ class RunbookSandboxTest(unittest.TestCase):
         self.assertIn("定時処理: 止めました", out, out)
         self.assertFalse(os.path.exists(os.path.join(self.root, "launchd", "registered")))
         self.assertTrue(os.path.exists(os.path.join(self.root, "launchd", "disabled")))
-        out = self.run_block("emergency-restore")
+        out = self.run_block("emergency-restore")   # 番号を選ぶ前は、一覧を出すだけ
+        self.assertIn("戻す先を選んでください", out, out)
+        self.assertEqual(read(os.path.join(pub, "index.html")), "BROKEN\n")
+        out = self.run_restore(1)
+        self.assertIn("1番のリリース", out, out)
         self.assertIn("の状態に戻しました", out, out)
         for n in four:
             self.assertEqual(read(os.path.join(pub, n)), "old\n", n)
         self.assertEqual(self.git("-C", pub, "rev-parse", "HEAD"), self.git("-C", remote, "rev-parse", "main"))
-        self.assertIn("すでにリリース前の状態", self.run_block("emergency-restore"))
+        self.assertIn("すでに1番のリリース", self.run_restore(1))
         self.assertIn("定時処理: 止めた印あり", self.run_block("stage0"))
 
+
+    def test_emergency_lets_operator_choose_release(self):
+        # リリースA（画面が崩れる）のあと、気づかないうちにリリースB（データだけ）を出した
+        remote = os.path.join(self.root, "pub.git")
+        self.git("init", "-q", "--bare", remote)
+        pub = os.path.join(self.prod, "_publish")
+        self.git("init", "-q", pub)
+        self.git("-C", pub, "remote", "add", "origin", remote)
+        four = ("index.html", "price_guide.js", "data.json", "data.mobile.json")
+        now = int(time.time())
+        self.pub_commit(pub, now - 10800, {n: "old\n" for n in four})
+        self.publish_change(self.spec_change(), "feat: リリースA (#21)")
+        self.run_block("stage1")
+        self.ready_to_merge()
+        self.assertIn("段階4: OK", self.run_block("stage4"))
+        hist = os.path.join(self.root, "home", ".sedori-release-history")
+        a = now - 7200   # Aを2時間前に取り込んだことにする
+        with open(hist, encoding="utf-8") as f:
+            s = f.read()
+        with open(hist, "w", encoding="utf-8") as f:
+            f.write(re.sub(r"^MERGED=\d+ ", "MERGED=%d " % a, s, flags=re.M))
+        self.pub_commit(pub, a + 60, {"index.html": "BROKEN\n", "data.json": "new1\n"})
+        self.pub_commit(pub, a + 1800, {"data.json": "new2\n"})
+        self.publish_change({"build_data.py": "\n# data fix\n", "docs/specs/999-sandbox.md": "\nB\n"},
+                            "fix: リリースB (#22)")
+        self.assertIn("段階1: OK", self.run_block("stage1"))
+        self.ready_to_merge()
+        self.assertIn("段階4: OK", self.run_block("stage4"))
+        self.pub_commit(pub, int(time.time()) + 60, {"data.json": "new3\n"})
+        self.assertIn("定時処理: 止めました", self.run_block("emergency-inspect"))
+        head = self.git("-C", pub, "rev-parse", "HEAD")
+        out = self.run_block("emergency-restore")
+        self.assertRegex(out, r"1\. .*リリースB \(#22\)  画面のファイル（web/）を変えた：いいえ")
+        self.assertRegex(out, r"2\. .*リリースA \(#21\)  画面のファイル（web/）を変えた：はい")
+        self.assertIn("戻す先を選んでください", out)
+        self.assertIn("戻す先を選んでください", self.run_restore(9))   # 一覧にない番号では何もしない
+        self.assertEqual(self.git("-C", pub, "rev-parse", "HEAD"), head)
+        out = self.run_restore(2)
+        self.assertIn("2番のリリース", out, out)
+        for n in four:
+            self.assertEqual(read(os.path.join(pub, n)), "old\n", n)   # 崩れた画面より前に戻る
+        self.assertEqual(self.git("-C", pub, "rev-parse", "HEAD"), self.git("-C", remote, "rev-parse", "main"))
+        self.assertIn("すでに2番のリリース", self.run_restore(2))
 
 @unittest.skipUnless(os.path.exists("/bin/zsh"), "zsh がない")
 class RunbookSandboxZshTest(RunbookSandboxTest):
