@@ -510,7 +510,8 @@ class RunbookSandboxTest(unittest.TestCase):
 
     def test_revert_with_spec_line_passes(self):
         self.publish_change({"web/index.html": "<!-- revert -->\n",
-                             "docs/specs/999-sandbox.md": "\n| 2026-12-13 | 打ち消した | 表示の不具合 |\n"},
+                             "docs/specs/999-sandbox.md": self.spec_change()["docs/specs/999-sandbox.md"]
+                             + "\n| 2026-12-13 | 打ち消した | 表示の不具合 |\n"},
                             'Revert "feat: something" (#98)')
         self.run_block("stage1")
         out = self.run_block("stage2")
@@ -529,6 +530,32 @@ class RunbookSandboxTest(unittest.TestCase):
         self.assertIn("あり（キーを追加）", out)
         self.assertIn("NG: docs/specs/998-other.md の「本番でプルのほかに要る作業」が「なし」ではありません", out)
         self.assertNotIn("999-sandbox.md の「本番でプルのほかに要る作業」", out)   # 「なし」は通る
+
+    def test_spec_without_work_line_stops(self):
+        # 古い形の仕様書（6節に「本番でプルのほかに要る作業：」の行がない）は、本文に作業が書いてあっても機械で止まる
+        self.publish_change({"web/index.html": "\n<!-- x -->\n",
+                             "docs/specs/997-old.md": "# 997\n\n## 6. 反映と戻し方\n\n- キーを追加する\n\n## 7. 決定の経緯\n"})
+        self.run_block("stage1")
+        out = self.run_block("stage2")
+        self.assertIn("NG: docs/specs/997-old.md の6節に「本番でプルのほかに要る作業：」の行がありません", out)
+        self.assertNotIn("段階2: 表示しました", out)
+        self.assertIn("NG: 段階2で「段階2: 表示しました」が出ていません", self.run_block("stage2-ok"))
+
+    def test_spec_without_section6_stops(self):
+        self.publish_change({"web/index.html": "\n<!-- x -->\n", "docs/specs/996-no6.md": "# 996\n\n## 7. 決定の経緯\n"})
+        self.run_block("stage1")
+        out = self.run_block("stage2")
+        self.assertIn("NG: docs/specs/996-no6.md に「## 6.」の節がありません", out)
+        self.assertNotIn("段階2: 表示しました", out)
+
+    def test_specs_in_repo_have_work_line(self):
+        # このリポジトリの仕様書は、どれも段階2を通る形になっている（このPR自身のリリースが止まらないように）
+        for name in sorted(os.listdir(os.path.join(BASE_DIR, "docs", "specs"))):
+            if re.match(r"[0-9]{3}-.*\.md$", name):
+                body = read(os.path.join(BASE_DIR, "docs", "specs", name))
+                m = re.search(r"^## 6\..*?(?=^## 7\.|\Z)", body, re.S | re.M)
+                self.assertTrue(m, name)
+                self.assertRegex(m.group(0), r"本番でプルのほかに要る作業[：:]なし", name)
 
     def test_production_only_files_are_not_overwritten(self):
         kw = os.path.join(self.prod, "keywords.txt")
