@@ -45,7 +45,7 @@ body.v-search .bar{max-width:1400px}
 .hmenu.open{display:block}
 .hmenu button{display:block;width:100%;border:0;background:#fff;text-align:left;padding:12px 16px;font-size:13px;cursor:pointer}
 .hmenu button:hover{background:var(--soft)}
-@media(min-width:601px){.hwrap{display:none}}
+@media(min-width:641px){.hwrap{display:none}}   /* 640px以下はヘッダーの「お気に入り」「特集」を隠すので、境目をそろえる */
 
 .wrap{max-width:1240px;margin:0 auto;padding:0 18px}
 .warnbar{background:#fff4e5;color:var(--warn);border-left:3px solid var(--warn);padding:8px 12px;font-weight:700;margin:16px 0 0}
@@ -411,14 +411,15 @@ const WEAK=/保存袋|巾着|紙袋|ショッパー|ケース|プレート|カ�
 const JEWEL=/ネックレス|ペンダント|チョーカー|リング|指輪|ブレス|バングル|ピアス|イヤリング|イヤーカフ/;
 function isAcc(o){
   const t=(o.title||"").replace(/スターリング/g,"");
-  if(!/tiffany|ティファニー/i.test(t))return false;
+  if(!/tiffany|ティファニー|ﾃｨﾌｧﾆｰ/.test(norm(t)))return false;   // 全角英字（ＴＩＦＦＡＮＹ）・半角カナも拾う
   if(NOTACC.test(t.replace(/ピンキーリング/g,"")))return false;
   return !(WEAK.test(t)&&!JEWEL.test(t));
 }
 /* 相場の当てはめに自信がないときの理由（空なら当てはめてよい） */
 function unsure(o){
   const t=o.title||"";
-  if(/\d+点|まとめ|セット/.test(t))return "まとめ売り";
+  const tb=t.replace(/サマセット/g,"").replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-65248));   // ライン名「サマセット」の「セット」、「1点もの」はまとめ売りではない
+  if(/([2-9]|\d{2,})点|まとめ|セット/.test(tb))return "まとめ売り";
   if(/トップのみ|チェーンなし|ペンダント ?トップ|ネックレス ?トップ|ヘッドのみ/.test(t))return "チェーンなし";
   if(/片耳|片方|片側|1個のみ|一つのみ/.test(t))return "片耳";
   if(o._soba.cat==="earring"&&!/両耳|ペア|2個|一対|左右/.test(t)&&o._total!=null&&o._total<o._range.min*0.7)return "片耳の可能性";

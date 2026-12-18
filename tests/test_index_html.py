@@ -7,7 +7,10 @@ launchd が30分毎にこのファイルをそのまま GitHub Pages へ公開�
 画面の仕様は docs/specs/002-ui-redesign-port.md。
 """
 import os
+import json
 import re
+import shutil
+import subprocess
 import sys
 import unittest
 
@@ -114,6 +117,11 @@ class IndexHtmlTest(unittest.TestCase):
     def test_mobile_data_switch(self):
         self.assertIn('const MOBILE=window.matchMedia("(max-width:640px)").matches;', self.js)
         self.assertNotIn("max-width:600px", self.html)   # スマホの境目は 640px にそろえる
+        # ヘッダーの「お気に入り」「特集」を隠す幅と、メニュー（≡）を出す幅をそろえる（601〜640pxで両方消えない）
+        block = self.css.split("@media(max-width:640px){", 1)[1].split("\n}", 1)[0]
+        self.assertIn("#favTop,#featTop{display:none}", block)
+        self.assertIn("@media(min-width:641px){.hwrap{display:none}}", self.css)
+        self.assertIsNone(re.search(r"min-width:6(0[0-9]|[1-3][0-9])px", self.css))
         self.assertIn('const DATA_URL=MOBILE?"data.mobile.json":"data.json";', self.js)
         self.assertIn("スマホは新着1,500件から表示", self.js)
 
@@ -222,6 +230,46 @@ class IndexHtmlTest(unittest.TestCase):
     def test_single_inline_script(self):
         self.assertEqual(len(re.findall(r"<script(?![^>]*\bsrc=)", self.html)), 1)
         self.assertIn('<script src="price_guide.js"></script>', self.html)
+
+
+
+@unittest.skipUnless(shutil.which("node"), "node がないので、判定の関数を動かす確認は飛ばす")
+class IndexJudgeBehaviorTest(unittest.TestCase):
+    """isAcc / unsure を node で実際に動かし、出品タイトルごとの判定を確かめる。"""
+
+    @classmethod
+    def setUpClass(cls):
+        with open(INDEX, encoding="utf-8") as f:
+            js = re.search(r"<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)</script>", f.read()).group(1)
+        norm = re.search(r"^const norm=.*$", js, re.M).group(0)
+        body = js[js.index("/* ── 種類・アクセサリーかどうか"):js.index("/* 画像判定を出す出品")]
+        cls.src = norm + "\n" + body
+
+    def run_js(self, expr):
+        out = subprocess.run(["node", "-e", self.src + "\nprocess.stdout.write(JSON.stringify(" + expr + "));"],
+                             capture_output=True, text=True, check=True)
+        return json.loads(out.stdout)
+
+    def unsure(self, title, cat="ring", jp="サマセット"):
+        o = {"title": title, "_soba": {"cat": cat, "jp": jp}, "_range": {"min": 22000, "max": 26000}, "_total": 20000}
+        return self.run_js("unsure(%s)" % json.dumps(o, ensure_ascii=False))
+
+    def test_somerset_is_not_bundle(self):
+        self.assertEqual(self.unsure("ティファニー サマセット リング シルバー"), "")
+        self.assertEqual(self.unsure("ティファニー サマセット リング 1点もの"), "")
+        self.assertEqual(self.unsure("ティファニー サマセット リング 1点限り"), "")
+
+    def test_bundles_are_still_caught(self):
+        for t in ("ティファニー リング 2点セット", "ティファニー リング ２点", "ティファニー リング 10点",
+                  "ティファニー まとめ リング", "ティファニー サマセット リング セット"):
+            self.assertEqual(self.unsure(t), "まとめ売り", t)
+
+    def test_fullwidth_and_halfwidth_brand_is_accessory(self):
+        for t in ("ＴＩＦＦＡＮＹ オープンハート ネックレス", "ﾃｨﾌｧﾆｰ オープンハート ネックレス",
+                  "Tiffany オープンハート ネックレス", "ティファニー オープンハート ネックレス"):
+            self.assertTrue(self.run_js("isAcc(%s)" % json.dumps({"title": t}, ensure_ascii=False)), t)
+        for t in ("ＴＩＦＦＡＮＹ キーリング", "ブルガリ リング"):
+            self.assertFalse(self.run_js("isAcc(%s)" % json.dumps({"title": t}, ensure_ascii=False)), t)
 
 
 if __name__ == "__main__":
