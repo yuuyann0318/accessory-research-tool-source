@@ -264,12 +264,111 @@ class IndexJudgeBehaviorTest(unittest.TestCase):
                   "ティファニー まとめ リング", "ティファニー サマセット リング セット"):
             self.assertEqual(self.unsure(t), "まとめ売り", t)
 
+    def test_review_words(self):
+        cases = [
+            ("ティファニー オープンハート ネックレス チェーン無し", "necklace", "オープンハート", "チェーンなし"),
+            ("ティファニー オープンハート ネックレス チェーン欠品", "necklace", "オープンハート", "チェーンなし"),
+            ("ティファニー オープンハート ペンダントのみ", "necklace", "オープンハート", "チェーンなし"),
+            ("ティファニー オープンハート ネックレス 18金", "necklace", "オープンハート", "素材が違う可能性"),
+            ("ティファニー オープンハート ネックレス Ｋ１８", "necklace", "オープンハート", "素材が違う可能性"),
+            ("ティファニー オープンハート ネックレス pt950", "necklace", "オープンハート", "素材が違う可能性"),
+            ("ティファニー オープンハート ネックレス 二点", "necklace", "オープンハート", "まとめ売り"),
+            ("ﾃｨﾌｧﾆｰ ｻﾏｾｯﾄ ﾘﾝｸﾞ", "ring", "サマセット", ""),
+            ("ティファニー シルキー リング", "ring", "サマセット", ""),
+        ]
+        for word in ("ジャンク", "難あり", "訳あり", "破損", "変形", "チェーン切れ", "修理"):
+            cases.append(("ティファニー オープンハート ネックレス " + word, "necklace", "オープンハート", "状態に難あり"))
+        for t in ("ティファニー風 オープンハート ネックレス", "Tiffanyタイプ オープンハート ネックレス"):
+            cases.append((t, "necklace", "オープンハート", "本物でない可能性"))
+        for t, cat, jp, want in cases:
+            self.assertEqual(self.unsure(t, cat, jp), want, t)
+
     def test_fullwidth_and_halfwidth_brand_is_accessory(self):
         for t in ("ＴＩＦＦＡＮＹ オープンハート ネックレス", "ﾃｨﾌｧﾆｰ オープンハート ネックレス",
                   "Tiffany オープンハート ネックレス", "ティファニー オープンハート ネックレス"):
             self.assertTrue(self.run_js("isAcc(%s)" % json.dumps({"title": t}, ensure_ascii=False)), t)
         for t in ("ＴＩＦＦＡＮＹ キーリング", "ブルガリ リング"):
             self.assertFalse(self.run_js("isAcc(%s)" % json.dumps({"title": t}, ensure_ascii=False)), t)
+
+
+@unittest.skipUnless(shutil.which("node"), "node がないので、出品データを通す確認は飛ばす")
+class IndexPrepBehaviorTest(unittest.TestCase):
+    """相場表（price_guide.js）と画面の準備処理（prep）を node で動かし、カードの言葉・並び替え・件数を確かめる。"""
+
+    @classmethod
+    def setUpClass(cls):
+        with open(INDEX, encoding="utf-8") as f:
+            js = re.search(r"<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)</script>", f.read()).group(1)
+        with open(os.path.join(BASE_DIR, "web", "price_guide.js"), encoding="utf-8") as f:
+            guide = f.read()
+
+        def cut(start, end):
+            i = js.index(start)
+            return js[i:js.index(end, i)]
+        cls.src = "\n".join([
+            guide,
+            "let DATA=null, ITEMS=[], BYID={}; let S={sort:'new'}; let FAV={};",
+            re.search(r"^const yen=.*$", js, re.M).group(0),
+            cut("const FEE_RATE=", "function imgUrl("),
+            cut("function pfText(", "\n}\n") + "\n}",
+            cut("function sortItems(", "function title("),
+            re.search(r"^const favLive=.*$", js, re.M).group(0),
+        ])
+
+    def run_js(self, items, expr):
+        data = {"items": items}
+        code = self.src + "\nDATA=%s; prep();\nprocess.stdout.write(JSON.stringify(%s));" % (
+            json.dumps(data, ensure_ascii=False), expr)
+        out = subprocess.run(["node", "-e", code], capture_output=True, text=True)
+        self.assertEqual(out.returncode, 0, out.stderr[-800:])
+        return json.loads(out.stdout)
+
+    def item(self, i, title, price, **kw):
+        o = {"id": "x%d" % i, "title": title, "current_price": price, "free_shipping": True,
+             "end_at": 4102444800, "condition": "中古"}   # 2100年に終わる
+        o.update(kw)
+        return o
+
+    def labels(self, items):
+        return self.run_js(items, "ITEMS.map(o=>pfText(o).replace(/<[^>]+>/g,''))")
+
+    def test_profit_label_priority(self):
+        oh = "ティファニー オープンハート ネックレス"
+        got = self.labels([
+            self.item(1, oh, 3000),                                   # 相場の下限（8,000円）の半分未満
+            self.item(2, oh + " 2点", 3000),                          # 要確認が先（仕様書002 3.4）
+            self.item(3, oh, 9000, free_shipping=False, postage=None),  # 送料未定
+            self.item(4, oh + " ジャンク", 9000),                      # 状態に難あり
+            self.item(5, "ティファニー風 オープンハート ネックレス", 9000),  # 本物でない可能性
+            self.item(6, oh + " チェーン無し", 9000),
+            self.item(7, "ブルガリ リング", 9000),
+        ])
+        self.assertEqual(got[0], "相場より極端に安い・要確認")
+        self.assertEqual(got[1:3], ["相場：要確認", "送料未定のため計算なし"])
+        self.assertEqual(got[3:7], ["相場：要確認"] * 4)
+        reasons = self.run_js([self.item(4, oh + " ジャンク", 9000), self.item(5, "ティファニー風 オープンハート ネックレス", 9000)],
+                              "ITEMS.map(o=>o._unsure)")
+        self.assertEqual(reasons, ["状態に難あり", "本物でない可能性"])
+
+    def test_profit_sort_and_numbers(self):
+        oh = "ティファニー オープンハート ネックレス"
+        got = self.run_js([self.item(1, oh, 15000), self.item(2, oh, 9000), self.item(3, "ブルガリ リング", 100)],
+                          "(S.sort='profit', sortItems(ITEMS.slice()).map(o=>[o.id,o._profit]))")
+        self.assertEqual([g[0] for g in got], ["x2", "x1", "x3"])
+        self.assertIsNone(got[2][1])
+        self.assertEqual(got[0][1] - got[1][1], 6000)   # 総額の差がそのまま利益の差
+
+    def test_fav_count_skips_ended_and_missing(self):
+        oh = "ティファニー オープンハート ネックレス"
+        got = self.run_js([self.item(1, oh, 9000), self.item(2, oh, 9000, end_at=1000000000)],
+                          "(FAV={x1:true,x2:true,gone:true}, favLive())")
+        self.assertEqual(got, 1)
+
+    def test_bag_accessory_words(self):
+        got = self.run_js([self.item(1, "ティファニー オープンハート ネックレス ショップバッグ付き", 9000),
+                           self.item(2, "ティファニー 保存袋 バッグ", 9000),
+                           self.item(3, "ティファニー トートバッグ", 9000)], "ITEMS.map(o=>o._acc)")
+        self.assertEqual(got, [True, False, False])
 
 
 if __name__ == "__main__":

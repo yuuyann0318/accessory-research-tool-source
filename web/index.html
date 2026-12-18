@@ -66,7 +66,8 @@ body.v-search .bar{max-width:1400px}
 .track>.card,.track>.lnwrap{flex:0 0 170px;scroll-snap-align:start}
 .navb{position:absolute;top:70px;width:32px;height:56px;border:1px solid var(--line);background:rgba(255,255,255,.95);cursor:pointer;font-size:16px;z-index:3}
 .navb.prev{left:-12px}.navb.next{right:-12px}
-@media(min-width:1100px){.navb.prev{left:-44px}.navb.next{right:-44px}#top .track>.card,#top .track>.lnwrap{flex-basis:calc((100% - 75px)/6)}}
+@media(min-width:1292px){.navb.prev{left:-44px}.navb.next{right:-44px}}   /* (1292-1240)/2+18=44：これより狭いと画面の外にはみ出す */
+@media(min-width:1100px){#top .track>.card,#top .track>.lnwrap{flex-basis:calc((100% - 75px)/6)}}
 .cats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 .cat{border:0;background:none;cursor:pointer;text-align:left;padding:0}
 .cat .ph{padding-top:56.25%}
@@ -406,8 +407,8 @@ function titleCat(o){
   if(/リング|指輪/.test(t))return "ring";
   return "";
 }
-const NOTACC=/キーリング|キーホルダー|キーチェーン|キーリンク|キーケース|コインケース|マグカップ|腕時計|ウォッチ|サングラス|ワイングラス|ペアグラス|ラバー ?ベルト|ベルト ?バンド|スプーン|カトラリー|食器|ブックマーカー|ブックマーク|しおり|栞|マネークリップ|ボールペン|ライター|置物|マドラー|ブローチ|マーカー|ゴルフ|スカーフ|空箱|箱のみ|ポスター|財布|バッグ|香水|キャンドル/;
-const WEAK=/保存袋|巾着|紙袋|ショッパー|ケース|プレート|カップ|グラス|トレイ|皿|ポーチ|カフス|タイピン|時計|マドラー|コースター|タンブラー|オーナメント/;
+const NOTACC=/キーリング|キーホルダー|キーチェーン|キーリンク|キーケース|コインケース|マグカップ|腕時計|ウォッチ|サングラス|ワイングラス|ペアグラス|ラバー ?ベルト|ベルト ?バンド|スプーン|カトラリー|食器|ブックマーカー|ブックマーク|しおり|栞|マネークリップ|ボールペン|ライター|置物|マドラー|ブローチ|マーカー|ゴルフ|スカーフ|空箱|箱のみ|ポスター|財布|香水|キャンドル/;
+const WEAK=/保存袋|巾着|紙袋|ショッパー|ケース|プレート|カップ|グラス|トレイ|皿|ポーチ|カフス|タイピン|時計|マドラー|コースター|タンブラー|オーナメント|バッグ/;   // 「ショップバッグ付き」「保存袋 バッグ」はネックレス等の言葉があれば通す
 const JEWEL=/ネックレス|ペンダント|チョーカー|リング|指輪|ブレス|バングル|ピアス|イヤリング|イヤーカフ/;
 function isAcc(o){
   const t=(o.title||"").replace(/スターリング/g,"");
@@ -416,15 +417,19 @@ function isAcc(o){
   return !(WEAK.test(t)&&!JEWEL.test(t));
 }
 /* 相場の当てはめに自信がないときの理由（空なら当てはめてよい） */
+/* 全角英数・半角カナをそろえる（ひらがなはそのまま。古い端末で normalize がなければ元のまま） */
+const nk=s=>{s=String(s||"");try{return s.normalize("NFKC");}catch(_){return s;}};
 function unsure(o){
-  const t=o.title||"";
-  const tb=t.replace(/サマセット/g,"").replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-65248));   // ライン名「サマセット」の「セット」、「1点もの」はまとめ売りではない
-  if(/([2-9]|\d{2,})点|まとめ|セット/.test(tb))return "まとめ売り";
-  if(/トップのみ|チェーンなし|ペンダント ?トップ|ネックレス ?トップ|ヘッドのみ/.test(t))return "チェーンなし";
+  const t=nk(o.title);
+  if(/ジャンク|難あり|難有|訳あり|訳有|ワケあり|わけあり|破損|変形|チェーン ?切れ|修理|欠損/.test(t))return "状態に難あり";
+  if(/(ティファニー|tiffany) ?(風|タイプ)|ノーブランド|レプリカ/i.test(t))return "本物でない可能性";
+  const tb=t.replace(/サマセット/g,"");   // ライン名「サマセット」の「セット」、「1点もの」はまとめ売りではない
+  if(/([2-9]|\d{2,})点|[二三四五六七八九十]点|まとめ|セット/.test(tb))return "まとめ売り";
+  if(/トップのみ|ペンダントのみ|チェーン ?(なし|無し|無|欠品)|ペンダント ?トップ|ネックレス ?トップ|ヘッドのみ/.test(t))return "チェーンなし";
   if(/片耳|片方|片側|1個のみ|一つのみ/.test(t))return "片耳";
   if(o._soba.cat==="earring"&&!/両耳|ペア|2個|一対|左右/.test(t)&&o._total!=null&&o._total<o._range.min*0.7)return "片耳の可能性";
-  if(/キー|鍵|カギ/.test(t.replace(/キーリング/g,""))&&!/キー/.test(o._soba.jp))return "鍵のペンダントの可能性";
-  if((/[Kk]18|[Kk]14|18[Kk]|14[Kk]|YG|PG|WG|ゴールド|プラチナ|Pt|PT|ダイヤ/.test(t)||/(^|[^0-9])750(?![0-9]|\s*(mm|cm|ml|g))/.test(t))&&!/コンビ/.test(o._soba.jp))return "素材が違う可能性";
+  if(/キー|鍵|カギ/.test(t.replace(/キーリング|シルキー|ラッキー|スモーキー|クッキー|ジョッキー|モンキー/g,""))&&!/キー/.test(o._soba.jp))return "鍵のペンダントの可能性";
+  if((/[Kk]18|[Kk]14|18[Kk]|14[Kk]|YG|PG|WG|ゴールド|プラチナ|Pt|PT|ダイヤ|18金|14金/.test(t)||/pt\d{3}/i.test(t)||/(^|[^0-9])750(?![0-9]|\s*(mm|cm|ml|g))/.test(t))&&!/コンビ/.test(o._soba.jp))return "素材が違う可能性";
   if(o._tcat&&o._tcat!==o._soba.cat)return "種類が違う可能性";
   if(o._total!=null&&o._total>o._range.max*2)return "相場の範囲外";
   return "";
@@ -690,7 +695,7 @@ function renderSearch(){
     <div class="ctabs" role="tablist">${[["used","中古",both.used.length],["new","新品・未使用",both.new.length]].map(x=>`<button role="tab" aria-selected="${tab===x[0]}" class="ctab ${tab===x[0]?"on":""}" data-cond="${x[0]}">${x[1]}<small>${x[2].toLocaleString()}件</small></button>`).join("")}</div>
     ${S.fav?`<div class="act">お気に入りのライン：${Object.keys(FAVL).filter(id=>SOBA_BY_ID[id]).length?Object.keys(FAVL).filter(id=>SOBA_BY_ID[id]).map(id=>`<button data-line="${esc(id)}">${esc(SOBA_BY_ID[id].jp)}</button>`).join(""):"まだありません（ラインの ☆ で登録）"}</div>`:""}
     ${act.length?`<div class="act mact">${act.map(c=>`<button data-rm="${esc(c[0])}">${esc(c[1])} ×</button>`).join("")}<button class="clr" data-rm="all">すべて解除</button></div>`:""}
-    ${show.length?`<div class="grid" id="grid">${show.map(card).join("")}</div>`:S.fav&&!Object.keys(FAV).length?'<div class="empty"><b>お気に入りはまだありません</b><br>気になる出品の名前の横にある ☆ を押すと、ここに集まります。</div>':`<div class="empty"><b>条件に合う出品がありません</b>${act.length?"<br>条件をはずすと見つかります："+act.map(c=>`<button class="opt" data-rm="${esc(c[0])}" style="margin:6px 3px 0">${esc(c[1])} をはずす</button>`).join(""):""}</div>`}
+    ${show.length?`<div class="grid" id="grid">${show.map(card).join("")}</div>`:S.fav&&!favLive()?'<div class="empty"><b>お気に入りはまだありません</b><br>気になる出品の名前の横にある ☆ を押すと、ここに集まります。</div>':`<div class="empty"><b>条件に合う出品がありません</b>${act.length?"<br>条件をはずすと見つかります："+act.map(c=>`<button class="opt" data-rm="${esc(c[0])}" style="margin:6px 3px 0">${esc(c[1])} をはずす</button>`).join(""):""}</div>`}
     ${pages>1?`<div class="pager">${pg.map(p=>p==="…"?"<span>…</span>":`<button class="${p===S.page?"on":""}" data-pg="${p}">${p}</button>`).join("")}</div>`:""}
     <button class="fbtn" id="fbtn"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>絞り込み${act.length?`（${act.length}）`:""}</button>
   </section>
@@ -737,13 +742,14 @@ function show(){
   else ({top:renderTop,search:renderSearch,guide:renderGuide,alllines:renderAllLines})[v]();
   syncFavCount();
 }
-function syncFavCount(){const f=Object.keys(FAV).length;$("#favN").textContent=f||"";$("#favN2").textContent=f?`（${f}）`:"";}
+const favLive=()=>Object.keys(FAV).filter(id=>BYID[id]&&!remain(BYID[id]).ended).length;   // 終わった出品は数えない（一覧と数を合わせる）
+function syncFavCount(){const f=favLive();$("#favN").textContent=f||"";$("#favN2").textContent=f?`（${f}）`:"";}
 function renderGuide(){
   const L=DATA?live():[], ex=L.find(o=>o._profit!=null)||L[0];
   $("#guide").innerHTML=`<section class="sec" style="margin-top:28px"><h2>使い方</h2><p class="lead">ヤフオクに出ているティファニーから、利益が出そうなものを探して入札を予約するまでの流れです。</p>
   <div class="steps">
     <div class="step"><h3>探す</h3><p>「特集から探す」の「新着」や「まもなく終了」から見るのがいちばん早いです。ライン名が分かるなら検索窓に入れます（ひらがなでも探せます）。名前が分からないときは「ラインから探す」で写真から選びます。</p><button class="go" data-view="top">特集を見る</button></div>
-    <div class="step"><h3>カードを読む</h3><div class="mini">${ex?card(ex):""}<ul><li><b>いちばん上の太字</b>：ラインの名前</li><li><b>大きい金額</b>：送料を足した、今の総額</li><li><b>緑の「利益の目安」</b>：相場の下限で売れたとき、手数料10%と送料180円を引いて残る額</li><li><b>「相場：要確認」</b>：片耳・トップのみ・素材違いなど、相場がそのまま使えない可能性があります</li><li><b>ラベル</b>：新着（3時間以内）、まもなく終了（24時間以内）、リングの号数、社外チェーン、状態不明</li><li><b>残り時間</b>：赤字は残り1時間未満</li></ul></div></div>
+    <div class="step"><h3>カードを読む</h3><div class="mini">${ex?card(ex):""}<ul><li><b>いちばん上の太字</b>：ラインの名前</li><li><b>大きい金額</b>：送料を足した、今の総額</li><li><b>緑の「利益の目安」</b>：今の入札額（送料込み）のまま落札でき、相場の下限で売れたとき、手数料10%と送料180円を引いて残る額。終わり際に値段が上がると、利益は減ります</li><li><b>「相場：要確認」</b>：片耳・トップのみ・素材違いなど、相場がそのまま使えない可能性があります</li><li><b>ラベル</b>：新着（3時間以内）、まもなく終了（24時間以内）、リングの号数、社外チェーン、状態不明</li><li><b>残り時間</b>：赤字は残り1時間未満</li></ul></div></div>
     <div class="step"><h3>利益を確かめる</h3><p>カードを押すと詳しい画面が開きます。「ほしい利益」を入れると、仕入れ（落札額）をいくらまでにすればよいかが出ます。オークションは値段が上がるので、この上限より高くは入札しないでください。</p></div>
     <div class="step"><h3>入札を予約する</h3><p>カードか詳しい画面の「入札予約」を押すと、オークファンの画面に移ります。そこで上限の金額を入れて予約します。</p></div>
     <div class="step"><h3>気になるものを残す</h3><p>カードの ☆ で商品を、「ラインから探す」の ☆ でラインをお気に入りにできます。お気に入りは、この端末のブラウザに保存されます。</p></div>
@@ -797,6 +803,7 @@ function goSearch(patch){
   let p=Object.assign({},patch||{});
   if("line" in p){p.lines=p.line?[p.line]:[];delete p.line;}
   Object.assign(S,BLANK,{lines:[],cond:S.cond},p);
+  if(DATA&&!("cond" in p)){const b=filteredBoth();if(S.cond==="new"?(!b.new.length&&b.used.length):(!b.used.length&&b.new.length))S.cond=S.cond==="new"?"":"new";}   // 特集から開いて今のタブが0件なら、出品のあるタブを開く
   $("#q").value=S.q||"";
   if(location.hash&&location.hash!=="#"&&location.hash!=="#search")location.hash="search"; else show();
   window.scrollTo(0,0);
@@ -902,8 +909,18 @@ document.addEventListener("input",e=>{
   if(["cSell","cCost","cWant"].indexOf(t.id)>=0){tcalc("c");return;}
   if(["rSell","rCost","rWant"].indexOf(t.id)>=0){RP[{rSell:"sell",rCost:"cost",rWant:"want"}[t.id]]=t.value;tcalc("r");return;}
   const map={fMin:"min",fMax:"max",fSize:"size",fEx:"ex"};
-  if(map[t.id]){S[map[t.id]]=t.value;S.page=1;clearTimeout(deb);deb=setTimeout(()=>{const id=t.id,pos=t.selectionStart;renderSearch();const n=document.getElementById(id);if(n){n.focus();try{n.setSelectionRange(pos,pos);}catch(_){}}},350);}
+  if(map[t.id]){S[map[t.id]]=t.value;S.page=1;if(!e.isComposing)schedSearch(t);}
 });
+function schedSearch(t){
+  clearTimeout(deb);
+  deb=setTimeout(()=>{
+    const id=t.id,was=document.activeElement===t,pos=t.selectionStart;
+    renderSearch();
+    const n=document.getElementById(id);
+    if(n&&was&&!$("#ov").classList.contains("open")){n.focus();try{n.setSelectionRange(pos,pos);}catch(_){}}
+  },350);
+}
+document.addEventListener("compositionend",e=>{const t=e.target;if({fMin:1,fMax:1,fSize:1,fEx:1}[t.id]){S[{fMin:"min",fMax:"max",fSize:"size",fEx:"ex"}[t.id]]=t.value;S.page=1;schedSearch(t);}});
 document.addEventListener("change",e=>{
   const t=e.target;
   if(t.id==="sort"){S.sort=SORT_KEYS.indexOf(t.value)>=0?t.value:"new";S.page=1;renderSearch();return;}
