@@ -370,7 +370,7 @@ function safeUrl(u){return /^https?:\/\//i.test(u||"")?u:"#";}
 const CATS=[["necklace","ネックレス"],["ring","リング"],["bracelet","ブレスレット"],["earring","ピアス"]];
 const CATN={necklace:"ネックレス",ring:"リング",bracelet:"ブレスレット",earring:"ピアス",other:"その他"};
 
-/* ── データ：スマホ（640px以下）は新着1,500件の data.mobile.json、パソコンは data.json ── */
+/* ── データ：スマホ（640px以下）は新着1,500件＋24時間以内に終わる出品の data.mobile.json、パソコンは data.json ── */
 const MOBILE=window.matchMedia("(max-width:640px)").matches;
 const DATA_URL=MOBILE?"data.mobile.json":"data.json";
 const PER=MOBILE?24:48;
@@ -690,7 +690,7 @@ function renderSearch(){
       <span class="cnt">表示 ${R.length.toLocaleString()} 件 ／ 全 ${allLive.toLocaleString()} 件</span><span class="upd">更新 ${esc(fmtTime(DATA.generated_at))}</span>
       <span class="ticons"><button class="ticon" data-tool="soba" aria-label="相場表"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/></svg><span>相場表</span></button><button class="ticon" data-tool="calc" aria-label="利益計算"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M8 6h8M8 11h2M14 11h2M8 15h2M14 15h2M8 19h2M14 19h2"/></svg><span>利益計算</span></button></span>
       <label class="sortw">並び替え <select id="sort">${SORTS.map(x=>`<option value="${x[0]}" ${S.sort===x[0]?"selected":""}>${x[1]}</option>`).join("")}</select></label>
-      ${MOBILE?'<span class="mnote">スマホは新着1,500件から表示しています（件数もこの中の数です）</span>':""}</div>
+      ${MOBILE?'<span class="mnote">スマホは新着1,500件と、24時間以内に終わる出品を表示しています（件数もこの中の数です）</span>':""}</div>
     <div class="ctabs" role="tablist">${[["used","中古",both.used.length],["new","新品・未使用",both.new.length]].map(x=>`<button role="tab" aria-selected="${tab===x[0]}" class="ctab ${tab===x[0]?"on":""}" data-cond="${x[0]}">${x[1]}<small>${x[2].toLocaleString()}件</small></button>`).join("")}</div>
     ${S.fav?`<div class="act">お気に入りのライン：${Object.keys(FAVL).filter(id=>SOBA_BY_ID[id]).length?Object.keys(FAVL).filter(id=>SOBA_BY_ID[id]).map(id=>`<button data-line="${esc(id)}">${esc(SOBA_BY_ID[id].jp)}</button>`).join(""):"まだありません（ラインの ☆ で登録）"}</div>`:""}
     ${act.length?`<div class="act mact">${act.map(c=>`<button data-rm="${esc(c[0])}">${esc(c[1])} ×</button>`).join("")}<button class="clr" data-rm="all">すべて解除</button></div>`:""}

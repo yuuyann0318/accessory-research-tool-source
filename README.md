@@ -27,7 +27,7 @@ MacBook Air の LaunchAgent（30分間隔、ログインユーザーで実行）
 | 知りたいこと | ファイル |
 |---|---|
 | 取得対象、取得間隔、ページ構造、例外 | `collector.py`。キーワード1行1語句。現在の検索結果から `__NEXT_DATA__` を優先し旧HTMLにフォールバック。検索の特集枠を混ぜずフリマを除外。SQLiteへUPSERT、終了・再収集データは保持条件で整理。 |
-| DB→画面の契約 | `build_data.py`。本番は収集の完了を必須とし、不完全な取得で配布ファイルを差し替えない。スマホ版は新着最大1,500件、フィールドを圧縮。JSONに `generated_at`、`last_run`、`warning`、`keywords`、`keyword_counts`、`total`、`items` 等。 |
+| DB→画面の契約 | `build_data.py`。本番は収集の完了を必須とし、不完全な取得で配布ファイルを差し替えない。スマホ版は新着最大1,500件と、終了まで26時間以内の出品（画面の「24時間以内」に更新の間隔ぶんの余裕を足したもの）、フィールドを圧縮。JSONに `generated_at`、`last_run`、`warning`、`keywords`、`keyword_counts`、`total`、`items` 等。 |
 | 画像AI | `image_judge.py`、`validate_judge.py`、`tools/start_validation_detached.py`。候補ラインを絞ってClaude（稼働設定はSonnet）とGeminiの票を照合。Codex主票はコード上の別経路。版はv3、違う版・主票は公開対象外。出荷ゲート、信頼度、予算、429対応、検証とカナリアはここで管理。商品の真贋を判定するものではありません。 |
 | メルカリ相場 | `web/soba.json`（相場マスター）、`soba.py`（照合）、`gen_price_guide.py`（公開JS生成）、`docs/soba_families.md`。相場は参考値です。定時ジョブはメルカリの最新売却価格を毎回取得しません。 |
 | 公開ページの表示 | `web/index.html` に画面/CSS/JS。PC・スマホで別のJSONを取得。お気に入り、絞り込み、入札予約リンク、利益の目安を表示。外部サイト上の入札はこの定時処理の対象外。 |

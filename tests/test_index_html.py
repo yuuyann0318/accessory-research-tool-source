@@ -123,7 +123,7 @@ class IndexHtmlTest(unittest.TestCase):
         self.assertIn("@media(min-width:641px){.hwrap{display:none}}", self.css)
         self.assertIsNone(re.search(r"min-width:6(0[0-9]|[1-3][0-9])px", self.css))
         self.assertIn('const DATA_URL=MOBILE?"data.mobile.json":"data.json";', self.js)
-        self.assertIn("スマホは新着1,500件から表示", self.js)
+        self.assertIn("スマホは新着1,500件と、24時間以内に終わる出品を表示", self.js)
 
     def test_favorites_keep_current_storage(self):
         # 今の画面の ☆ をそのまま引き継ぐ（保存先も形も同じ）
