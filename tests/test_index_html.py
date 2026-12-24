@@ -448,8 +448,12 @@ class YahooNewAlertTest(unittest.TestCase):
         body = self.steps()
         self.assertIn('<div class="ypc">ヤフオクの画面の<b>左側</b>にある<b>「検索条件を保存」</b>を押す${YSHOT}', body)
         self.assertIn('<div class="ysp">ヤフオクの画面を<b>少し下に動かす</b>と、上に<b>「検索条件を保存」</b>が出るので押す${YSHOT}', body)
-        phone = self.html[self.html.index("@media(max-width:640px){"):]
-        self.assertIn(".ypc{display:none}\n  .ysp{display:block}", phone)
+        # ヤフオクの検索結果は、幅767pxまでがスマホの形（2026-12-24に測定）。ツールの境目（640px）とは別にする
+        css = self.html[:self.html.index("</style>")]
+        rule = "@media(max-width:767px){.ypc{display:none}.ysp{display:block}}"
+        self.assertEqual(css.count(rule), 1)
+        self.assertLess(css.index(".ysp{display:none}"), css.index(rule))   # 後に書いたほうが効く
+        self.assertEqual(css.count(".ypc{"), 1)
 
     def test_steps_can_be_closed(self):
         self.assertIn('if(t.id==="yx"||t.id==="yov"){closeYnew();return;}', self.js)

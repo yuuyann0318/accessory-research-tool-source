@@ -259,7 +259,7 @@ def build(log=print):
                 "generated_at": now_iso,
                 "last_run": last_run,
                 "warning": stale,
-                "keywords": sorted(m_counts),
+                "keywords": prev.get("keywords", sorted(m_counts)),
                 "keyword_counts": m_counts,
                 "total": len(m_items),
                 "img_pre": prev.get("img_pre", IMG_PRE),
@@ -292,7 +292,8 @@ def build(log=print):
         "items": items,
     }
 
-    # 新着1,500件（スマホ用）。keywords/keyword_counts はその1,500件から再計算
+    # 新着1,500件（スマホ用）。keyword_counts はその1,500件から再計算する。
+    # keywords は全件と同じ（画面が、同じラインならスマホでも同じ検索語でヤフオクを開くため。仕様書005）
     m_items = [_mobile_item(it) for it in items[:MOBILE_LIMIT]]
     m_counts = {}
     for it in m_items:
@@ -301,7 +302,7 @@ def build(log=print):
         "generated_at": now_iso,
         "last_run": last_run,
         "warning": warning,
-        "keywords": sorted(m_counts),
+        "keywords": data["keywords"],
         "keyword_counts": m_counts,
         "total": len(m_items),
         "img_pre": IMG_PRE,
