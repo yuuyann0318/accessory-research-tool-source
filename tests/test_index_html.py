@@ -440,7 +440,7 @@ class YahooNewAlertTest(unittest.TestCase):
     def test_steps_link_opens_new_tab(self):
         body = self.steps()
         self.assertIn("const u=yNewUrl(id);if(!u)return;", body)
-        self.assertIn('href="${esc(safeUrl(u))}" target="_blank" rel="noopener">ヤフオクを開いて設定する</a>', body)
+        self.assertIn('href="${esc(safeUrl(u))}" target="_blank" rel="noopener">ここから</a>ヤフオクを開き、ログインする', body)
         self.assertIn("esc(SOBA_BY_ID[id].jp)", body)
 
     def test_steps_differ_between_wide_and_phone(self):
