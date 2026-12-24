@@ -866,6 +866,33 @@ class BuildDataZeroGuardTest(unittest.TestCase):
         self.assertEqual(returned, 0)
         self.assertEqual(self.read(build_data.DATA_PATH)["total"], 0)
 
+    # スマホ用の keywords は、1,500件から消えた検索語も含めてパソコン用と同じ（仕様書005）
+    def test_mobile_keywords_match_full_data(self):
+        self.set_meta(fetch_ok="1", parse_warning="")
+        conn = collector.get_db()
+        conn.executemany(
+            "INSERT INTO items (id, title, keyword, first_seen, last_seen) VALUES (?, ?, ?, ?, ?)",
+            [("r1", "t1", "k1", "2026-10-19T11:00:00+09:00", "2026-10-19T11:00:00+09:00"),
+             ("r2", "t2", "k2", "2026-10-19T10:00:00+09:00", "2026-10-19T11:00:00+09:00")])
+        conn.commit()
+        conn.close()
+        with mock.patch.object(build_data, "MOBILE_LIMIT", 1):
+            self.assertEqual(build_data.build(log=lambda *_a: None), 2)
+        mobile = self.read(build_data.MOBILE_PATH)
+        self.assertEqual(mobile["total"], 1)
+        self.assertEqual(len(mobile["keyword_counts"]), 1)   # 件数は、入っている出品だけで数える
+        self.assertEqual(mobile["keywords"], ["k1", "k2"])
+        self.assertEqual(mobile["keywords"], self.read(build_data.DATA_PATH)["keywords"])
+
+    def test_mobile_keywords_match_full_data_when_previous_kept(self):
+        self.write_prev()
+        self.set_meta(fetch_ok="0", parse_warning="")
+        with mock.patch.object(build_data, "MOBILE_LIMIT", 1):
+            build_data.build(log=lambda *_a: None)
+        mobile = self.read(build_data.MOBILE_PATH)
+        self.assertEqual(mobile["keyword_counts"], {"k1": 1})
+        self.assertEqual(mobile["keywords"], ["k1", "k2"])
+
     def test_stale_warning_without_last_run(self):
         self.assertIn("前回取得分", build_data._stale_warning("", None))
         self.assertIn("前回取得分", build_data._stale_warning("", "こわれた日付"))

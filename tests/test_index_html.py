@@ -192,8 +192,10 @@ class IndexHtmlTest(unittest.TestCase):
     def test_no_names_in_comments(self):
         # 公開されるファイルに、人や他社の名前を含む作業メモを残さない
         # 人の名前に付く「さん」や、作業メモの「FB」が残っていないこと（名前そのものはここにも書かない）
+        # 埋め込んだ画像のデータ（英数字の並び）は、たまたま「FB」を含むので除く
+        html = re.sub(r"data:image/jpeg;base64,[A-Za-z0-9+/=]+", "", self.html)
         for word in ("さん", "FB"):
-            self.assertNotIn(word, self.html, word)
+            self.assertNotIn(word, html, word)
 
     # ── 互換性・安全 ──
     def test_no_newer_syntax_than_existing(self):
@@ -369,6 +371,109 @@ class IndexPrepBehaviorTest(unittest.TestCase):
                            self.item(2, "ティファニー 保存袋 バッグ", 9000),
                            self.item(3, "ティファニー トートバッグ", 9000)], "ITEMS.map(o=>o._acc)")
         self.assertEqual(got, [True, False, False])
+
+
+@unittest.skipUnless(shutil.which("node"), "node がないので、新着の通知のリンクを動かす確認は飛ばす")
+class YahooNewAlertTest(unittest.TestCase):
+    """ラインの見出しの「ヤフオクで新着の通知を設定」（仕様書005）。"""
+
+    @classmethod
+    def setUpClass(cls):
+        with open(INDEX, encoding="utf-8") as f:
+            cls.html = f.read()
+        js = re.search(r"<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)</script>", cls.html).group(1)
+        cls.fn = re.search(r"^const yNewUrl=.*$", js, re.M).group(0)
+        cls.js = js
+
+    def run_js(self, expr):
+        src = ('const SOBA_BY_ID={"open-heart":{"jp":"オープンハート"},"x":{"jp":"A&B ネックレス"},'
+               '"inf-thick":{"jp":"インフィニティ 太め"},"oh11":{"jp":"オープンハート 11mm"},'
+               '"hook":{"jp":"フック＆アイ リング"},"lk":{"jp":"ラブノット"}};\n'
+               'const ITEMS=[{_line:"oh11",keyword:"ティファニー オープンハート"},'
+               '{_line:"oh11",keyword:"ティファニー オープンハート"},{_line:"oh11",keyword:"ティファニー ペンダント"},'
+               '{_line:"other",keyword:"ティファニー キス"},{_line:"hook",keyword:"ティファニー ラブノット"},'
+               '{_line:"lk",keyword:"ティファニー ラブノット"}];\n'
+               'const DATA={keywords:["ティファニー インフィ","ティファニー インフィニティ","ティファニー キス","ティファニー フックアンドアイ"]};\n'
+               + self.fn + "\nprocess.stdout.write(JSON.stringify(" + expr + "));")
+        out = subprocess.run(["node", "-e", src], capture_output=True, text=True, check=True)
+        return json.loads(out.stdout)
+
+    def test_url_is_yahoo_search_of_line(self):
+        self.assertEqual(self.run_js('yNewUrl("open-heart")'),
+                         "https://auctions.yahoo.co.jp/search/search?p=%E3%83%86%E3%82%A3%E3%83%95%E3%82%A1%E3%83%8B%E3%83%BC%20%E3%82%AA%E3%83%BC%E3%83%97%E3%83%B3%E3%83%8F%E3%83%BC%E3%83%88")
+
+    def test_special_chars_are_encoded(self):
+        self.assertIn("A%26B", self.run_js('yNewUrl("x")'))
+
+    def kw(self, line_id):
+        from urllib.parse import unquote
+        return unquote(self.run_js('yNewUrl("%s")' % line_id).split("?p=", 1)[1])
+
+    def test_longest_keyword_prefix_first(self):
+        self.assertEqual(self.kw("inf-thick"), "ティファニー インフィニティ")
+
+    def test_ampersand_matches_ando(self):
+        # ラブノットの検索で見つかった出品があっても、名前に合う検索語を先に使う
+        self.assertEqual(self.kw("hook"), "ティファニー フックアンドアイ")
+
+    def test_then_keyword_of_line_items_contained_in_name(self):
+        # 名前に含まれない検索語（ペンダント）は使わない
+        self.assertEqual(self.kw("oh11"), "ティファニー オープンハート")
+        self.assertEqual(self.kw("lk"), "ティファニー ラブノット")
+
+    def test_falls_back_to_line_name(self):
+        self.assertEqual(self.kw("x"), "ティファニー A&B ネックレス")
+
+    def test_unknown_line_gives_no_link(self):
+        self.assertEqual(self.run_js('yNewUrl("nope")'), "")
+
+    def test_button_only_for_one_line_and_opens_steps(self):
+        line = [l for l in self.js.split("\n") if "ヤフオクで新着の通知を設定</button>" in l]
+        self.assertEqual(len(line), 1)
+        self.assertIn("S.lines.length===1?", line[0])
+        self.assertIn('${yNewUrl(S.lines[0])?`<button class="yalert" data-ynew="${esc(S.lines[0])}">', line[0])
+        self.assertIn('openYnew(yn.getAttribute("data-ynew"))', self.js)
+
+    def steps(self):
+        return self.js[self.js.index("function openYnew(id){"):self.js.index("function closeYnew(){")]
+
+    def test_steps_link_opens_new_tab(self):
+        body = self.steps()
+        self.assertIn("const u=yNewUrl(id);if(!u)return;", body)
+        self.assertIn('href="${esc(safeUrl(u))}" target="_blank" rel="noopener">ここから</a>ヤフオクを開き、ログインする', body)
+        self.assertIn("esc(SOBA_BY_ID[id].jp)", body)
+
+    def test_steps_differ_between_wide_and_phone(self):
+        # ヤフオクの保存ボタンは、広い画面では左側、スマホでは少し下に動かすと上に出る
+        body = self.steps()
+        self.assertIn('<div class="ypc">ヤフオクの画面の<b>左側</b>にある<b>「検索条件を保存」</b>を押す${YSHOT}', body)
+        self.assertIn('<div class="ysp">ヤフオクの画面を<b>少し下に動かす</b>と、上に<b>「検索条件を保存」</b>が出るので押す${YSHOT}', body)
+        # ヤフオクの検索結果は、幅767pxまでがスマホの形（2026-12-24に測定）。ツールの境目（640px）とは別にする
+        css = self.html[:self.html.index("</style>")]
+        rule = "@media(max-width:767px){.ypc{display:none}.ysp{display:block}}"
+        self.assertEqual(css.count(rule), 1)
+        self.assertLess(css.index(".ysp{display:none}"), css.index(rule))   # 後に書いたほうが効く
+        self.assertEqual(css.count(".ypc{"), 1)
+
+    def test_steps_can_be_closed(self):
+        self.assertIn('if(t.id==="yx"||t.id==="yov"){closeYnew();return;}', self.js)
+        self.assertIn("closeDetail();closeYnew();", self.js)   # Escape
+        self.assertIn('||$("#yov").classList.contains("open")||', self.js)   # 開いている間は裏のページを止める
+
+    def test_heading_bar_stays_after_closing_steps(self):
+        # 開いている間の位置（0）を覚えると、閉じたときに「下へ送った」と見なされ、ボタンのある帯が隠れる
+        body = self.js[self.js.index("let lastY="):]
+        self.assertLess(body.index("if(lockedY!==null)return;"), body.index("lastY=y;"))
+
+    def test_guide_explains_save_condition(self):
+        # ボタンと欄の名前は、ヤフオクの今の画面と公式ヘルプ（H000005392）に合わせる
+        self.assertIn("「検索条件を保存」を押し、次の画面で「新着商品の通知方法」と「受け取り方法・時刻」を選んで"
+                      "「保存する」を押すと、新しい出品をヤフオクから通知してもらえます", self.js)
+        self.assertNotIn("「条件を保存」", self.js)
+
+    def test_guide_explains_what_else_is_notified(self):
+        self.assertIn("ほかのラインや種類（リング・ピアスなど）の出品も一緒に通知されます", self.js)
+        self.assertIn("Yahoo!フリマの商品は、このツールには出ません", self.js)
 
 
 if __name__ == "__main__":

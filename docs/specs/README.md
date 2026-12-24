@@ -49,3 +49,4 @@
 | [001](001-spec-workflow-and-deploy-path.md) | 仕様書の運用と、本番への反映経路 | マージ済み | [#1](https://github.com/yuuyann0318/accessory-research-tool-source/pull/1) |
 | [002](002-ui-redesign-port.md) | 画面の作り替え（試作の移植・第1段） | 合意済み | [#2](https://github.com/yuuyann0318/accessory-research-tool-source/pull/2) |
 | [003](003-release-runbook.md) | 「リリースして」の一言で本番に出す手順書 | 合意済み | [#3](https://github.com/yuuyann0318/accessory-research-tool-source/pull/3) |
+| [005](005-yahoo-new-alert.md) | 狙いのラインの新着を、ヤフオクから通知してもらえるようにする | 合意済み | [#5](https://github.com/yuuyann0318/accessory-research-tool-source/pull/5) |
