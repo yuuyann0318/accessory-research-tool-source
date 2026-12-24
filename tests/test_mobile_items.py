@@ -31,13 +31,24 @@ class MobileItemsTest(unittest.TestCase):
             item(2, 5 * 86400),   # 新着（上限内）
             item(3, 3600),        # 上限外・1時間後に終わる → 入る
             item(4, 2 * 86400),   # 上限外・2日後 → 入らない
-            item(5, 24 * 3600),   # 上限外・ちょうど24時間 → 入る
-            item(6, 24 * 3600 + 1),  # 上限外・24時間を過ぎる → 入らない
+            item(5, 26 * 3600),   # 上限外・ちょうど26時間（24時間＋余裕2時間） → 入る
+            item(6, 26 * 3600 + 1),  # 上限外・26時間を過ぎる → 入らない
             item(7, -60),         # 上限外・終了済み → 入らない
             item(8, None),        # 上限外・終了時刻なし → 入らない
         ]
         got = [it["id"] for it in build_data._mobile_items(items, NOW)]
         self.assertEqual(got, ["x0", "x1", "x2", "x3", "x5"])
+
+    def test_soon_on_screen_is_covered_for_two_hours_after_build(self):
+        # 画面は見ている時刻から24時間で数える（web/index.html の remain()）。
+        # データを作って2時間後までは、その時点で残り24時間以内の出品がすべて入っている
+        items = [item(i, 9 * 86400) for i in range(3)]
+        items += [item(100 + m, m * 60) for m in range(1, 30 * 60)]
+        got = {it["id"] for it in build_data._mobile_items(items, NOW)}
+        for passed in (0, 10 * 60, 30 * 60, 2 * 3600):
+            viewed = NOW + passed
+            soon = {it["id"] for it in items if viewed < it["end_at"] < viewed + 24 * 3600}
+            self.assertEqual(soon - got, set(), f"{passed}秒後")
 
     def test_no_duplicates_when_soon_is_also_newest(self):
         items = [item(0, 60), item(1, 60), item(2, 60), item(3, 60)]
