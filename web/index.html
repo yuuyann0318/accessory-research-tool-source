@@ -481,8 +481,10 @@ function lineThumb(id,cls){
 const lineName=o=>!o._acc?"ライン不明":o._soba?o._soba.jp:o._line?SOBA_BY_ID[o._line].jp:((o.keyword||"").replace(/^ティファニー\s*/,"")||"ライン不明");
 const cleanTitle=t=>String(t||"").replace(/【[^】]*】|\[[^\]]*\]|[◇◆★☆＊*]+/g," ").replace(/ティファニー|TIFFANY\s*&\s*Co\.?|TIFFANY|Tiffany\s*&\s*Co\.?|Tiffany|1円スタート|1円〜|１円〜|中古|美品|極上品|研磨済み?|新品仕上げ?済?|送料無料|送料込み?/gi," ").replace(/[（(【\[]\s*[)）】\]]/g," ").replace(/ブランド祭|希少|激レア|正規品|本物|大人気|人気/g," ").replace(/\s+/g," ").trim()||String(t||"");
 const yUrl=o=>"https://page.auctions.yahoo.co.jp/jp/auction/"+encodeURIComponent(o.id);
-/* ラインのヤフオクの検索結果（そこで「条件を保存」すると新着をヤフオクから通知してもらえる。仕様書005） */
-const yNewUrl=id=>SOBA_BY_ID[id]?"https://auctions.yahoo.co.jp/search/search?p="+encodeURIComponent("ティファニー "+SOBA_BY_ID[id].jp):"";
+/* ラインのヤフオクの検索結果（そこで「条件を保存」すると新着をヤフオクから通知してもらえる。仕様書005）。
+   検索語は ①ラインの名前の先頭に合うツールの検索語（長いほう。＆とアンドは同じ扱い）②そのラインの出品をツールが見つけた検索語のうち、
+   ラインの名前に含まれるもの（多い順）③「ティファニー」＋ラインの名前 の順 */
+const yNewUrl=id=>{const e=SOBA_BY_ID[id];if(!e)return "";const nz=x=>String(x).replace(/^ティファニー\s*/,"").replace(/[＆&]/g,"アンド").replace(/\s/g,"");const jp=nz(e.jp);let kw=((DATA&&DATA.keywords)||[]).filter(k=>nz(k)&&jp.indexOf(nz(k))===0).sort((a,b)=>nz(b).length-nz(a).length)[0];if(!kw){const c={};ITEMS.forEach(o=>{if(o._line===id&&o.keyword&&nz(o.keyword)&&jp.indexOf(nz(o.keyword))>=0)c[o.keyword]=(c[o.keyword]||0)+1;});kw=Object.keys(c).sort((a,b)=>c[b]-c[a]||(a<b?-1:1))[0];}return "https://auctions.yahoo.co.jp/search/search?p="+encodeURIComponent(kw||("ティファニー "+e.jp));};
 const aucUrl=o=>"https://aucview.aucfan.com/yahoo/"+encodeURIComponent(o.id)+"/";
 function lensUrl(o){const raw=imgUrl(o);return raw?("https://lens.google.com/uploadbyurl?url="+encodeURIComponent(raw.split("?")[0])+"&hl=ja"):"";}
 const LENS_SVG='<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><circle cx="11.5" cy="11.5" r="3.5"/><path d="m14.2 14.2 2.3 2.3"/></svg>';

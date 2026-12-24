@@ -384,7 +384,14 @@ class YahooNewAlertTest(unittest.TestCase):
         cls.js = js
 
     def run_js(self, expr):
-        src = ('const SOBA_BY_ID={"open-heart":{"jp":"オープンハート"},"x":{"jp":"A&B ネックレス"}};\n'
+        src = ('const SOBA_BY_ID={"open-heart":{"jp":"オープンハート"},"x":{"jp":"A&B ネックレス"},'
+               '"inf-thick":{"jp":"インフィニティ 太め"},"oh11":{"jp":"オープンハート 11mm"},'
+               '"hook":{"jp":"フック＆アイ リング"},"lk":{"jp":"ラブノット"}};\n'
+               'const ITEMS=[{_line:"oh11",keyword:"ティファニー オープンハート"},'
+               '{_line:"oh11",keyword:"ティファニー オープンハート"},{_line:"oh11",keyword:"ティファニー ペンダント"},'
+               '{_line:"other",keyword:"ティファニー キス"},{_line:"hook",keyword:"ティファニー ラブノット"},'
+               '{_line:"lk",keyword:"ティファニー ラブノット"}];\n'
+               'const DATA={keywords:["ティファニー インフィ","ティファニー インフィニティ","ティファニー キス","ティファニー フックアンドアイ"]};\n'
                + self.fn + "\nprocess.stdout.write(JSON.stringify(" + expr + "));")
         out = subprocess.run(["node", "-e", src], capture_output=True, text=True, check=True)
         return json.loads(out.stdout)
@@ -395,6 +402,25 @@ class YahooNewAlertTest(unittest.TestCase):
 
     def test_special_chars_are_encoded(self):
         self.assertIn("A%26B", self.run_js('yNewUrl("x")'))
+
+    def kw(self, line_id):
+        from urllib.parse import unquote
+        return unquote(self.run_js('yNewUrl("%s")' % line_id).split("?p=", 1)[1])
+
+    def test_longest_keyword_prefix_first(self):
+        self.assertEqual(self.kw("inf-thick"), "ティファニー インフィニティ")
+
+    def test_ampersand_matches_ando(self):
+        # ラブノットの検索で見つかった出品があっても、名前に合う検索語を先に使う
+        self.assertEqual(self.kw("hook"), "ティファニー フックアンドアイ")
+
+    def test_then_keyword_of_line_items_contained_in_name(self):
+        # 名前に含まれない検索語（ペンダント）は使わない
+        self.assertEqual(self.kw("oh11"), "ティファニー オープンハート")
+        self.assertEqual(self.kw("lk"), "ティファニー ラブノット")
+
+    def test_falls_back_to_line_name(self):
+        self.assertEqual(self.kw("x"), "ティファニー A&B ネックレス")
 
     def test_unknown_line_gives_no_link(self):
         self.assertEqual(self.run_js('yNewUrl("nope")'), "")
