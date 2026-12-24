@@ -387,7 +387,12 @@ class IndexPrepBehaviorTest(unittest.TestCase):
     OH = "ティファニー オープンハート ネックレス"
 
     def pick(self, items):
-        return self.run_js(items, "(()=>{const k=Object.keys(LINE_PICK);return k.length?LINE_PICK[k[0]].id:null;})()")
+        # 逆の順でも渡し、同じ出品が選ばれることを確かめる（「いつも最後（最初）の出品を選ぶ」処理を通さないため）
+        expr = "(()=>{const k=Object.keys(LINE_PICK);return k.length?LINE_PICK[k[0]].id:null;})()"
+        got = self.run_js(items, expr)
+        if len(items) > 1:
+            self.assertEqual(self.run_js(items[::-1], expr), got, "渡す順で結果が変わる")
+        return got
 
     def test_line_photo_conditions(self):
         img = {"image": "a.jpg"}
@@ -403,6 +408,37 @@ class IndexPrepBehaviorTest(unittest.TestCase):
         for o in bad:
             self.assertIsNone(self.pick([o]), o["id"])
         self.assertEqual(self.pick(bad + [self.item(8, self.OH, 9000, bids=0, **img)]), "x8")
+
+    def test_line_photo_skips_other_shapes(self):
+        # 条件8：名前の一部が同じだけの、形の違う品は使わない（入札が多くても、ほかに出品がなくても）
+        img = {"image": "a.jpg"}
+        pre = "ティファニー "
+        cases = [   # (外す出品, 使う出品)。タイトルは公開データにあった言い方
+            ("ダブルオープンハート ネックレス コンビカラー", "オープンハート ネックレス"),
+            ("だぶる オープンハート ネックレス", "オープンハート ネックレス"),
+            ("ﾄﾘﾌﾟﾙ オープンハート ネックレス", "オープンハート ネックレス"),
+            ("Triple オープンハート ネックレス", "オープンハート ネックレス"),
+            ("ティアドロップ スモールクロス ネックレス", "ティアドロップ ネックレス"),
+            ("オープン ティアドロップ ネックレス", "ティアドロップ ネックレス"),
+            ("ダブルラビングハート ネックレス", "ラビングハート ネックレス"),
+            ("オリーブ リーフバンド リング", "リーフ リング"),
+            ("エロンデイテッド ティアドロップ ピアス", "ティアドロップ ピアス"),
+            ("フルハート ストライプ ネックレス", "フルハート ネックレス"),
+            ("サマセット ハート リング", "サマセット リング"),
+        ]
+        for bad, good in cases:
+            b = self.item(1, pre + bad, 20000, bids=9, **img)
+            self.assertIsNone(self.pick([b]), bad)
+            self.assertEqual(self.pick([b, self.item(2, pre + good, 20000, **img)]), "x2", bad)
+        # ライン名にある言葉と、そのラインではふつうの言い方は外さない
+        for ok in ("グルーブド ダブルライン リング", "トリプルスター ネックレス", "Triple Star トリプルスター ネックレス",
+                   "インフィニティ クロス ネックレス", "シグネチャー クロス リング", "トリプルラビングハート リング",
+                   "1837 インターロッキング ダブルサークル ネックレス", "1837 インターロッキング リング 2連"):
+            self.assertEqual(self.pick([self.item(1, pre + ok, 20000, **img)]), "x1", ok)
+
+    def test_line_shape_words_name_real_lines(self):
+        # ライン別の言葉の表の id は、相場表にあるものだけ（打ち間違いだと、黙って効かなくなるため）
+        self.assertEqual(self.run_js([], "Object.keys(SHAPE_OK).concat(Object.keys(SHAPE_NG)).filter(k=>!SOBA_BY_ID[k])"), [])
 
     def test_line_photo_order(self):
         img = {"image": "a.jpg"}

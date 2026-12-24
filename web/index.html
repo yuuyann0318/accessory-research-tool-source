@@ -470,10 +470,19 @@ const live=()=>ITEMS.filter(o=>!remain(o).ended);
 const isNew=o=>!!o.first_seen&&Date.now()-o.first_seen*1000<3*3600e3;
 /* ── ラインの小さい写真に出す出品（docs/specs/006 の 3.1）：データを読み込んだときに1回選び、左の一覧と相場表で使う ── */
 let LINE_PICK={};
+/* 名前の一部が同じだけの、形の違う品（ダブルオープンハートなど）を外す言葉。ライン名そのものにある言葉は外さない */
+const SHAPE=/ダブル|トリプル|スリー|double|triple|[23二三]連|クロス|オリーブ|マルチ|ラリアット|オープンハート|ラビングハート|ビーンズ/g;
+const SHAPE_OK={"grooved-ring":/ダブル|double/,"interlocking":/ダブル/,"interlocking-ring":/ダブル|[2二]連/,"interlocking-triple":/トリプル|スリー|triple|三連/,"triple-star":/triple|スリー/,"triple-loving-heart-ring":/triple|スリー|[3三]連/};   // そのラインではふつうの言い方
+const SHAPE_NG={"apple":/アップルハート/,"bean":/ハートビーンズ/,"full-heart":/ストライプ/,"loving-heart":/リボンモチーフ/,"teardrop":/オープンティアドロップ/,"initial":/カデナ|サークル|ディスク|ノーツ/,"interlocking":/ハート/,"open-leaf":/ハート/,
+  "atlas-ring":/オープンアトラス|グルーブド/,"narrow-ring":/トルク|ゲーリー/,"love-knot-ring":/フックアンドアイ/,"somerset-ring":/ハート/,"teardrop-ring":/オープンウェーブ/,"loving-heart-earrings":/クローバー|クアドリフォリオ/,"teardrop-hook-earrings":/エロンデイテッド/};   // そのラインだけで外す言葉
+function otherShape(o){
+  const id=o._soba.id, t=norm(nk(o.title)), jp=norm(o._soba.jp), ok=SHAPE_OK[id], ng=SHAPE_NG[id];
+  return !!(ng&&ng.test(t))||(t.match(SHAPE)||[]).some(w=>jp.indexOf(w)<0&&!(ok&&ok.test(w)));
+}
 function linePhotoOk(o){
   if(remain(o).ended||!o._soba||o._unsure||o._warn||!o.image)return false;
   if(o._ship==null&&o._total!=null&&o._range&&o._total<o._range.min*0.5)return false;   // 送料が分からず極端に安い
-  return !!o._tcat&&o._tcat===o._soba.cat;
+  return !!o._tcat&&o._tcat===o._soba.cat&&!otherShape(o);
 }
 function linePickFirst(a,b){                               // a を b より先にするか（中古 → 入札 → 新しく見つかった → 番号）
   if(a._used!==b._used)return a._used;
