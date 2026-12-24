@@ -222,6 +222,16 @@ class IndexHtmlTest(unittest.TestCase):
         self.assertIn('loading="lazy"', line)
         self.assertIn("esc(safeUrl(e.img))", line)
 
+    def test_line_photo_from_listing_is_safe(self):
+        # 仕様書006：ラインの小さい写真に出す出品の写真も、安全な住所だけを読み、読めなければ隠す（読み先は書き換えない）
+        line = self.line_with("esc(safeUrl(imgUrl(p)))")[0]
+        self.assertIn('loading="lazy"', line)
+        self.assertIn("onerror=\"this.style.display='none'\"", line)
+        # 左のライン一覧と相場表は、同じ選んだ結果（lineThumb）を使う
+        self.assertIn('lineThumb(e.id,"s")', self.js)
+        self.assertIn('lineThumb(e.id,"m")', self.js)
+        self.assertIn("LINE_PICK=pickLinePhotos(ITEMS);", self.js)
+
     def test_product_photos_are_lazy(self):
         line = self.line_with("esc(safeUrl(u))")[0]
         self.assertIn('loading="lazy"', line)
@@ -310,6 +320,9 @@ class IndexPrepBehaviorTest(unittest.TestCase):
             "let DATA=null, ITEMS=[], BYID={}; let S={sort:'new'}; let FAV={};",
             re.search(r"^const yen=.*$", js, re.M).group(0),
             cut("const FEE_RATE=", "function imgUrl("),
+            re.search(r"^function esc\(.*$", js, re.M).group(0),
+            re.search(r"^function safeUrl\(.*$", js, re.M).group(0),
+            cut("function imgUrl(", "const lineName="),
             cut("function pfText(", "\n}\n") + "\n}",
             cut("function sortItems(", "function title("),
             re.search(r"^const favLive=.*$", js, re.M).group(0),
@@ -369,6 +382,89 @@ class IndexPrepBehaviorTest(unittest.TestCase):
                            self.item(2, "ティファニー 保存袋 バッグ", 9000),
                            self.item(3, "ティファニー トートバッグ", 9000)], "ITEMS.map(o=>o._acc)")
         self.assertEqual(got, [True, False, False])
+
+    # ── 仕様書006：ラインの小さい写真に出す出品の選び方 ──
+    OH = "ティファニー オープンハート ネックレス"
+
+    def pick(self, items):
+        # 逆の順でも渡し、同じ出品が選ばれることを確かめる（「いつも最後（最初）の出品を選ぶ」処理を通さないため）
+        expr = "(()=>{const k=Object.keys(LINE_PICK);return k.length?LINE_PICK[k[0]].id:null;})()"
+        got = self.run_js(items, expr)
+        if len(items) > 1:
+            self.assertEqual(self.run_js(items[::-1], expr), got, "渡す順で結果が変わる")
+        return got
+
+    def test_line_photo_conditions(self):
+        img = {"image": "a.jpg"}
+        bad = [
+            self.item(1, self.OH, 9000, end_at=1000000000, bids=9, **img),        # 1 終わっている
+            self.item(2, "ティファニー ネックレス", 9000, keyword="ティファニー オープンハート", bids=9, **img),  # 2 検索した言葉だけ
+            self.item(3, self.OH + " 2点", 9000, bids=9, **img),                  # 3 要確認
+            self.item(4, self.OH, 3000, bids=9, **img),                           # 4 極端に安い
+            self.item(5, self.OH, 3000, free_shipping=False, postage=None, bids=9, **img),  # 5 送料不明で極端に安い
+            self.item(6, "ティファニー オープンハート", 9000, bids=9, **img),        # 6 カテゴリーの言葉がない
+            self.item(7, self.OH, 9000, bids=9),                                  # 7 写真がない
+        ]
+        for o in bad:
+            self.assertIsNone(self.pick([o]), o["id"])
+        self.assertEqual(self.pick(bad + [self.item(8, self.OH, 9000, bids=0, **img)]), "x8")
+
+    def test_line_photo_skips_other_shapes(self):
+        # 条件8：名前の一部が同じだけの、形の違う品は使わない（入札が多くても、ほかに出品がなくても）
+        img = {"image": "a.jpg"}
+        pre = "ティファニー "
+        cases = [   # (外す出品, 使う出品)。タイトルは公開データにあった言い方
+            ("ダブルオープンハート ネックレス コンビカラー", "オープンハート ネックレス"),
+            ("だぶる オープンハート ネックレス", "オープンハート ネックレス"),
+            ("ﾄﾘﾌﾟﾙ オープンハート ネックレス", "オープンハート ネックレス"),
+            ("Triple オープンハート ネックレス", "オープンハート ネックレス"),
+            ("ティアドロップ スモールクロス ネックレス", "ティアドロップ ネックレス"),
+            ("オープン ティアドロップ ネックレス", "ティアドロップ ネックレス"),
+            ("ダブルラビングハート ネックレス", "ラビングハート ネックレス"),
+            ("オリーブ リーフバンド リング", "リーフ リング"),
+            ("エロンデイテッド ティアドロップ ピアス", "ティアドロップ ピアス"),
+            ("フルハート ストライプ ネックレス", "フルハート ネックレス"),
+            ("サマセット ハート リング", "サマセット リング"),
+            ("ラブノット フックアンドアイ リング", "ラブノット リング"),
+            ("フック&アイ ラブノット リング", "ラブノット リング"),
+            ("ラブノット フック&アイ リング", "ラブノット リング"),
+        ]
+        for bad, good in cases:
+            b = self.item(1, pre + bad, 20000, bids=9, **img)
+            self.assertIsNone(self.pick([b]), bad)
+            self.assertEqual(self.pick([b, self.item(2, pre + good, 20000, **img)]), "x2", bad)
+        # ライン名にある言葉と、そのラインではふつうの言い方は外さない
+        for ok in ("グルーブド ダブルライン リング", "トリプルスター ネックレス", "Triple Star トリプルスター ネックレス",
+                   "インフィニティ クロス ネックレス", "シグネチャー クロス リング", "トリプルラビングハート リング",
+                   "1837 インターロッキング ダブルサークル ネックレス", "1837 インターロッキング リング 2連"):
+            self.assertEqual(self.pick([self.item(1, pre + ok, 20000, **img)]), "x1", ok)
+
+    def test_line_shape_words_name_real_lines(self):
+        # ライン別の言葉の表の id は、相場表にあるものだけ（打ち間違いだと、黙って効かなくなるため）
+        self.assertEqual(self.run_js([], "Object.keys(SHAPE_OK).concat(Object.keys(SHAPE_NG)).filter(k=>!SOBA_BY_ID[k])"), [])
+
+    def test_line_photo_order(self):
+        img = {"image": "a.jpg"}
+        # 中古が先（入札が少なくても）
+        self.assertEqual(self.pick([self.item(1, self.OH, 9000, bids=20, condition="新品・未使用", **img),
+                                    self.item(2, self.OH, 9000, bids=1, **img)]), "x2")
+        # 新品・未使用しかなくても選ぶ（タブに関係なく選ぶ）
+        self.assertEqual(self.pick([self.item(1, self.OH, 9000, condition="新品・未使用", **img)]), "x1")
+        # 入札の多い順 → 新しく見つかった順 → 番号の順。入札の数・見つかった時刻がないものは0
+        self.assertEqual(self.pick([self.item(1, self.OH, 9000, bids=2, **img),
+                                    self.item(2, self.OH, 9000, bids=5, **img)]), "x2")
+        self.assertEqual(self.pick([self.item(3, self.OH, 9000, bids=3, **img),
+                                    self.item(1, self.OH, 9000, bids=3, first_seen=100, **img),
+                                    self.item(2, self.OH, 9000, bids=3, first_seen=200, **img)]), "x2")
+        self.assertEqual(self.pick([self.item(3, self.OH, 9000, bids=0, **img),
+                                    self.item(1, self.OH, 9000, **img)]), "x1")
+        # 左のライン一覧と相場表に出る写真は、選んだ出品の写真
+        got = self.run_js([self.item(1, self.OH, 9000, image="https://example.com/pick.jpg")],
+                          "(()=>{const id=ITEMS[0]._soba.id;return lineThumb(id,'s');})()")
+        self.assertIn('src="https://example.com/pick.jpg"', got)
+        none = self.run_js([self.item(1, self.OH + " 2点", 9000, image="https://example.com/pick.jpg")],
+                           "(()=>{const id=ITEMS[0]._soba.id;return lineThumb(id,'m');})()")
+        self.assertNotIn("pick.jpg", none)   # 当てはまる出品がなければ見本写真
 
 
 if __name__ == "__main__":
