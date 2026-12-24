@@ -2,7 +2,7 @@
 DB → web/data.json / web/data.mobile.json 書き出し（静的サイト公開用）
 
 ダッシュボードはこの JSON だけを読んで動く（サーバー不要）。
-PC は data.json（全件）、スマホは data.mobile.json（新着1,500件）を読む。
+PC は data.json（全件）、スマホは data.mobile.json（新着1,500件＋24時間以内に終わる出品）を読む。
 終了済み除外と残り時間は、JSONが古くても正しく出るよう
 end_at を渡してダッシュボード側（ブラウザ）でライブ計算する。
 
@@ -32,6 +32,9 @@ IMG_SUF = "?pri=l&w=300&h=300&up=0&nf_src=sy&nf_path=images/auc/pc/top/image/1.0
 
 # スマホ版に載せる新着件数（DBクエリが新着順のため先頭からスライス）
 MOBILE_LIMIT = 1500
+# 新着1,500件に入らなくても、終了までこの秒数以内の出品はスマホ版に載せる
+# （画面の「まもなく終了」と同じ24時間。仕様書004）
+MOBILE_SOON_SECONDS = 24 * 3600
 
 # ダッシュボードが使う列だけ出力（軽量化）。url は id から復元するため持たない
 BASE_FIELDS = [
@@ -139,6 +142,22 @@ def _mobile_item(it):
     m = dict(it)
     m.pop("img_pages", None)
     return m
+
+
+def _mobile_items(items, now_ts):
+    """スマホ版の出品：新着順の先頭 MOBILE_LIMIT 件と、24時間以内に終わる出品。
+
+    items は新着順のまま受け取り、並びは変えない（重複もしない）。
+    """
+    out = []
+    for i, it in enumerate(items):
+        if i < MOBILE_LIMIT:
+            out.append(_mobile_item(it))
+            continue
+        end = it.get("end_at") if isinstance(it, dict) else None
+        if isinstance(end, (int, float)) and now_ts < end <= now_ts + MOBILE_SOON_SECONDS:
+            out.append(_mobile_item(it))
+    return out
 
 
 # 2026-10-21: 公開 warning に画像判定の停止理由は出さない。
@@ -249,7 +268,7 @@ def build(log=print):
                 "total": len(prev_items),
                 "items": prev_items,
             })
-            m_items = [_mobile_item(it) for it in prev_items[:MOBILE_LIMIT]]
+            m_items = _mobile_items(prev_items, now.timestamp())
             m_counts = {}
             for it in m_items:
                 kw = it.get("keyword") if isinstance(it, dict) else None
@@ -292,8 +311,8 @@ def build(log=print):
         "items": items,
     }
 
-    # 新着1,500件（スマホ用）。keywords/keyword_counts はその1,500件から再計算
-    m_items = [_mobile_item(it) for it in items[:MOBILE_LIMIT]]
+    # 新着1,500件＋24時間以内に終わる出品（スマホ用）。keywords/keyword_counts はその中から再計算
+    m_items = _mobile_items(items, now.timestamp())
     m_counts = {}
     for it in m_items:
         m_counts[it["keyword"]] = m_counts.get(it["keyword"], 0) + 1
