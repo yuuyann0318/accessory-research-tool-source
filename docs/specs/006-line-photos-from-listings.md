@@ -5,7 +5,7 @@
 | 状態 | 合意済み |
 | 作成日 | 2026-12-24 |
 | 合意する人 | 依頼者（GitHub: enyuya） |
-| PR | （作成後に記入） |
+| PR | [#6](https://github.com/yuuyann0318/accessory-research-tool-source/pull/6) |
 | 本番反映 | 未反映 |
 
 ## 1. 背景と目的
