@@ -474,7 +474,7 @@ let LINE_PICK={};
 const SHAPE=/ダブル|トリプル|スリー|double|triple|[23二三]連|クロス|オリーブ|マルチ|ラリアット|オープンハート|ラビングハート|ビーンズ/g;
 const SHAPE_OK={"grooved-ring":/ダブル|double/,"interlocking":/ダブル/,"interlocking-ring":/ダブル|[2二]連/,"interlocking-triple":/トリプル|スリー|triple|三連/,"triple-star":/triple|スリー/,"triple-loving-heart-ring":/triple|スリー|[3三]連/};   // そのラインではふつうの言い方
 const SHAPE_NG={"apple":/アップルハート/,"bean":/ハートビーンズ/,"full-heart":/ストライプ/,"loving-heart":/リボンモチーフ/,"teardrop":/オープンティアドロップ/,"initial":/カデナ|サークル|ディスク|ノーツ/,"interlocking":/ハート/,"open-leaf":/ハート/,
-  "atlas-ring":/オープンアトラス|グルーブド/,"narrow-ring":/トルク|ゲーリー/,"love-knot-ring":/フックアンドアイ/,"somerset-ring":/ハート/,"teardrop-ring":/オープンウェーブ/,"loving-heart-earrings":/クローバー|クアドリフォリオ/,"teardrop-hook-earrings":/エロンデイテッド/};   // そのラインだけで外す言葉
+  "atlas-ring":/オープンアトラス|グルーブド/,"narrow-ring":/トルク|ゲーリー/,"love-knot-ring":/フック(アンド|&)アイ/,"somerset-ring":/ハート/,"teardrop-ring":/オープンウェーブ/,"loving-heart-earrings":/クローバー|クアドリフォリオ/,"teardrop-hook-earrings":/エロンデイテッド/};   // そのラインだけで外す言葉
 function otherShape(o){
   const id=o._soba.id, t=norm(nk(o.title)), jp=norm(o._soba.jp), ok=SHAPE_OK[id], ng=SHAPE_NG[id];
   return !!(ng&&ng.test(t))||(t.match(SHAPE)||[]).some(w=>jp.indexOf(w)<0&&!(ok&&ok.test(w)));
