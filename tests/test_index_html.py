@@ -433,7 +433,14 @@ class YahooNewAlertTest(unittest.TestCase):
         self.assertIn("esc(safeUrl(yNewUrl(S.lines[0])))", line[0])
 
     def test_guide_explains_save_condition(self):
-        self.assertIn("「条件を保存」を押すと、新しい出品をヤフオクから通知してもらえます", self.js)
+        # ボタンと欄の名前は、ヤフオクの今の画面と公式ヘルプ（H000005392）に合わせる
+        self.assertIn("「検索条件を保存」を押し、次の画面で「新着商品の通知方法」と「受け取り方法・時刻」を選んで"
+                      "「保存する」を押すと、新しい出品をヤフオクから通知してもらえます", self.js)
+        self.assertNotIn("「条件を保存」", self.js)
+
+    def test_guide_explains_what_else_is_notified(self):
+        self.assertIn("ほかのラインや種類（リング・ピアスなど）の出品も一緒に通知されます", self.js)
+        self.assertIn("Yahoo!フリマの商品は、このツールには出ません", self.js)
 
 
 if __name__ == "__main__":
