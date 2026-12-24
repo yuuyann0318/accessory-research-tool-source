@@ -4,7 +4,10 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build_data  # noqa: E402
+import collector  # noqa: E402
+import test_build_data_judge as _bdj  # noqa: E402  （組ごと読み込むと同じテストが2回数えられる）
 
 NOW = 1_800_000_000
 
@@ -40,6 +43,53 @@ class MobileItemsTest(unittest.TestCase):
         items = [item(0, 60), item(1, 60), item(2, 60), item(3, 60)]
         got = [it["id"] for it in build_data._mobile_items(items, NOW)]
         self.assertEqual(got, ["x0", "x1", "x2", "x3"])
+
+
+class MobileBuildPathTest(unittest.TestCase):
+    """build() の2つの経路（通常・前回の使い回し）が _mobile_items を通ること。"""
+
+    setUp = _bdj.BuildDataJudgeTest.setUp
+    tearDown = _bdj.BuildDataJudgeTest.tearDown
+    _stale_setup = _bdj.BuildDataJudgeTest._stale_setup
+
+    def _mobile_ids(self):
+        import json
+        with open(build_data.MOBILE_PATH, encoding="utf-8") as f:
+            return [i["id"] for i in json.load(f)["items"]]
+
+    def _with_limit(self, n):
+        old = build_data.MOBILE_LIMIT
+        build_data.MOBILE_LIMIT = n
+        self.addCleanup(setattr, build_data, "MOBILE_LIMIT", old)
+
+    def test_normal_path_adds_ending_soon(self):
+        from datetime import timedelta
+        now = collector.now_jst()
+        rows = [  # id, 見つかった時刻（新しい順）, 終了までの時間
+            ("n1", now - timedelta(minutes=1), timedelta(days=5)),
+            ("o1", now - timedelta(days=3), timedelta(hours=2)),
+            ("o2", now - timedelta(days=4), timedelta(days=3)),
+        ]
+        for i, seen, left in rows:
+            self.conn.execute(
+                "INSERT INTO items (id,title,url,image,current_price,keyword,first_seen,last_seen,end_at)"
+                " VALUES (?,?,?,?,?,?,?,?,?)",
+                (i, "t", "https://u/" + i, "https://img/" + i, 1000, "k",
+                 seen.isoformat(), seen.isoformat(), (now + left).isoformat()))
+        self.conn.commit()
+        self._with_limit(1)
+        build_data.build(log=lambda *_a: None)
+        self.assertEqual(self._mobile_ids(), ["n1", "o1"])
+
+    def test_reuse_path_adds_ending_soon(self):
+        now = collector.now_jst().timestamp()
+        prev = [{"id": "p1", "keyword": "k", "title": "t", "end_at": int(now + 5 * 86400)},
+                {"id": "p2", "keyword": "k", "title": "t", "end_at": int(now + 3600)},
+                {"id": "p3", "keyword": "k", "title": "t", "end_at": int(now + 3 * 86400)}]
+        self._stale_setup(prev)
+        self._with_limit(1)
+        build_data.build(log=lambda *_a: None)
+        self.assertEqual(self._mobile_ids(), ["p1", "p2"])
 
 
 if __name__ == "__main__":
