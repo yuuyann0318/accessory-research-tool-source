@@ -100,6 +100,7 @@ body.v-search .bar{max-width:1400px}
 .ln .n{font-size:11.5px;color:var(--sub)}
 .favline{border:1px solid var(--line);background:#fff;padding:7px 12px;font-size:12px;cursor:pointer}
 .favline.on{border-color:var(--ink);font-weight:700}
+.yalert{border:1px solid var(--line);background:#fff;padding:7px 12px;font-size:12px;color:inherit;text-decoration:none}
 
 /* 商品カード */
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:36px 15px}
@@ -480,6 +481,8 @@ function lineThumb(id,cls){
 const lineName=o=>!o._acc?"ライン不明":o._soba?o._soba.jp:o._line?SOBA_BY_ID[o._line].jp:((o.keyword||"").replace(/^ティファニー\s*/,"")||"ライン不明");
 const cleanTitle=t=>String(t||"").replace(/【[^】]*】|\[[^\]]*\]|[◇◆★☆＊*]+/g," ").replace(/ティファニー|TIFFANY\s*&\s*Co\.?|TIFFANY|Tiffany\s*&\s*Co\.?|Tiffany|1円スタート|1円〜|１円〜|中古|美品|極上品|研磨済み?|新品仕上げ?済?|送料無料|送料込み?/gi," ").replace(/[（(【\[]\s*[)）】\]]/g," ").replace(/ブランド祭|希少|激レア|正規品|本物|大人気|人気/g," ").replace(/\s+/g," ").trim()||String(t||"");
 const yUrl=o=>"https://page.auctions.yahoo.co.jp/jp/auction/"+encodeURIComponent(o.id);
+/* ラインのヤフオクの検索結果（そこで「条件を保存」すると新着をヤフオクから通知してもらえる。仕様書005） */
+const yNewUrl=id=>SOBA_BY_ID[id]?"https://auctions.yahoo.co.jp/search/search?p="+encodeURIComponent("ティファニー "+SOBA_BY_ID[id].jp):"";
 const aucUrl=o=>"https://aucview.aucfan.com/yahoo/"+encodeURIComponent(o.id)+"/";
 function lensUrl(o){const raw=imgUrl(o);return raw?("https://lens.google.com/uploadbyurl?url="+encodeURIComponent(raw.split("?")[0])+"&hl=ja"):"";}
 const LENS_SVG='<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><circle cx="11.5" cy="11.5" r="3.5"/><path d="m14.2 14.2 2.3 2.3"/></svg>';
@@ -686,7 +689,7 @@ function renderSearch(){
       <div class="gnote" id="imgNote">画像判定は出品画像からのAI推定です。真贋は保証しません。</div></div>
   </aside>
   <section>
-    <div class="rhead"><h1>${esc(title())}</h1>${S.lines.length===1?`<button class="favline ${FAVL[S.lines[0]]?"on":""}" data-favl="${esc(S.lines[0])}">${FAVL[S.lines[0]]?"★ お気に入りのライン":"☆ このラインをお気に入り"}</button>`:""}
+    <div class="rhead"><h1>${esc(title())}</h1>${S.lines.length===1?`<button class="favline ${FAVL[S.lines[0]]?"on":""}" data-favl="${esc(S.lines[0])}">${FAVL[S.lines[0]]?"★ お気に入りのライン":"☆ このラインをお気に入り"}</button>${yNewUrl(S.lines[0])?`<a class="yalert" href="${esc(safeUrl(yNewUrl(S.lines[0])))}" target="_blank" rel="noopener">ヤフオクで新着の通知を設定</a>`:""}`:""}
       <span class="cnt">表示 ${R.length.toLocaleString()} 件 ／ 全 ${allLive.toLocaleString()} 件</span><span class="upd">更新 ${esc(fmtTime(DATA.generated_at))}</span>
       <span class="ticons"><button class="ticon" data-tool="soba" aria-label="相場表"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/></svg><span>相場表</span></button><button class="ticon" data-tool="calc" aria-label="利益計算"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M8 6h8M8 11h2M14 11h2M8 15h2M14 15h2M8 19h2M14 19h2"/></svg><span>利益計算</span></button></span>
       <label class="sortw">並び替え <select id="sort">${SORTS.map(x=>`<option value="${x[0]}" ${S.sort===x[0]?"selected":""}>${x[1]}</option>`).join("")}</select></label>
@@ -751,7 +754,7 @@ function renderGuide(){
     <div class="step"><h3>カードを読む</h3><div class="mini">${ex?card(ex):""}<ul><li><b>いちばん上の太字</b>：ラインの名前</li><li><b>大きい金額</b>：送料を足した、今の総額</li><li><b>緑の「利益の目安」</b>：相場の下限で売れたとき、手数料10%と送料180円を引いて残る額</li><li><b>「相場：要確認」</b>：片耳・トップのみ・素材違いなど、相場がそのまま使えない可能性があります</li><li><b>ラベル</b>：新着（3時間以内）、まもなく終了（24時間以内）、リングの号数、社外チェーン、状態不明</li><li><b>残り時間</b>：赤字は残り1時間未満</li></ul></div></div>
     <div class="step"><h3>利益を確かめる</h3><p>カードを押すと詳しい画面が開きます。「ほしい利益」を入れると、仕入れ（落札額）をいくらまでにすればよいかが出ます。オークションは値段が上がるので、この上限より高くは入札しないでください。</p></div>
     <div class="step"><h3>入札を予約する</h3><p>カードか詳しい画面の「入札予約」を押すと、オークファンの画面に移ります。そこで上限の金額を入れて予約します。</p></div>
-    <div class="step"><h3>気になるものを残す</h3><p>カードの ☆ で商品を、「ラインから探す」の ☆ でラインをお気に入りにできます。お気に入りは、この端末のブラウザに保存されます。</p></div>
+    <div class="step"><h3>気になるものを残す</h3><p>カードの ☆ で商品を、「ラインから探す」の ☆ でラインをお気に入りにできます。お気に入りは、この端末のブラウザに保存されます。</p><p>ラインを1つ選ぶと出る「ヤフオクで新着の通知を設定」を押すと、そのラインのヤフオクの検索結果が開きます。ヤフオクにログインして「条件を保存」を押すと、新しい出品をヤフオクから通知してもらえます。通知は利益で選り分けていないので、入札する前にこのツールで利益を確かめてください。</p></div>
   </div>
   <div class="cautions"><b>気をつけること</b><br>・リングは号数で相場が大きく変わります。分からなければ必ず相談してください。<br>・相場より極端に安いものは、片耳・付属品なし・本物でない可能性があります。<br>・画像判定は出品画像からのAI推定です。真贋は保証しません。</div></section>`;
 }

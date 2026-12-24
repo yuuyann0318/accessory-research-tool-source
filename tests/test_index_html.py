@@ -371,5 +371,44 @@ class IndexPrepBehaviorTest(unittest.TestCase):
         self.assertEqual(got, [True, False, False])
 
 
+@unittest.skipUnless(shutil.which("node"), "node がないので、新着の通知のリンクを動かす確認は飛ばす")
+class YahooNewAlertTest(unittest.TestCase):
+    """ラインの見出しの「ヤフオクで新着の通知を設定」（仕様書005）。"""
+
+    @classmethod
+    def setUpClass(cls):
+        with open(INDEX, encoding="utf-8") as f:
+            cls.html = f.read()
+        js = re.search(r"<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)</script>", cls.html).group(1)
+        cls.fn = re.search(r"^const yNewUrl=.*$", js, re.M).group(0)
+        cls.js = js
+
+    def run_js(self, expr):
+        src = ('const SOBA_BY_ID={"open-heart":{"jp":"オープンハート"},"x":{"jp":"A&B ネックレス"}};\n'
+               + self.fn + "\nprocess.stdout.write(JSON.stringify(" + expr + "));")
+        out = subprocess.run(["node", "-e", src], capture_output=True, text=True, check=True)
+        return json.loads(out.stdout)
+
+    def test_url_is_yahoo_search_of_line(self):
+        self.assertEqual(self.run_js('yNewUrl("open-heart")'),
+                         "https://auctions.yahoo.co.jp/search/search?p=%E3%83%86%E3%82%A3%E3%83%95%E3%82%A1%E3%83%8B%E3%83%BC%20%E3%82%AA%E3%83%BC%E3%83%97%E3%83%B3%E3%83%8F%E3%83%BC%E3%83%88")
+
+    def test_special_chars_are_encoded(self):
+        self.assertIn("A%26B", self.run_js('yNewUrl("x")'))
+
+    def test_unknown_line_gives_no_link(self):
+        self.assertEqual(self.run_js('yNewUrl("nope")'), "")
+
+    def test_link_only_for_one_line_and_opens_new_tab(self):
+        line = [l for l in self.js.split("\n") if "ヤフオクで新着の通知を設定</a>" in l]
+        self.assertEqual(len(line), 1)
+        self.assertIn("S.lines.length===1?", line[0])
+        self.assertIn('target="_blank" rel="noopener"', line[0])
+        self.assertIn("esc(safeUrl(yNewUrl(S.lines[0])))", line[0])
+
+    def test_guide_explains_save_condition(self):
+        self.assertIn("「条件を保存」を押すと、新しい出品をヤフオクから通知してもらえます", self.js)
+
+
 if __name__ == "__main__":
     unittest.main()
