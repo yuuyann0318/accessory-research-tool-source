@@ -192,8 +192,10 @@ class IndexHtmlTest(unittest.TestCase):
     def test_no_names_in_comments(self):
         # 公開されるファイルに、人や他社の名前を含む作業メモを残さない
         # 人の名前に付く「さん」や、作業メモの「FB」が残っていないこと（名前そのものはここにも書かない）
+        # 埋め込んだ画像のデータ（英数字の並び）は、たまたま「FB」を含むので除く
+        html = re.sub(r"data:image/jpeg;base64,[A-Za-z0-9+/=]+", "", self.html)
         for word in ("さん", "FB"):
-            self.assertNotIn(word, self.html, word)
+            self.assertNotIn(word, html, word)
 
     # ── 互換性・安全 ──
     def test_no_newer_syntax_than_existing(self):
@@ -425,12 +427,39 @@ class YahooNewAlertTest(unittest.TestCase):
     def test_unknown_line_gives_no_link(self):
         self.assertEqual(self.run_js('yNewUrl("nope")'), "")
 
-    def test_link_only_for_one_line_and_opens_new_tab(self):
-        line = [l for l in self.js.split("\n") if "ヤフオクで新着の通知を設定</a>" in l]
+    def test_button_only_for_one_line_and_opens_steps(self):
+        line = [l for l in self.js.split("\n") if "ヤフオクで新着の通知を設定</button>" in l]
         self.assertEqual(len(line), 1)
         self.assertIn("S.lines.length===1?", line[0])
-        self.assertIn('target="_blank" rel="noopener"', line[0])
-        self.assertIn("esc(safeUrl(yNewUrl(S.lines[0])))", line[0])
+        self.assertIn('${yNewUrl(S.lines[0])?`<button class="yalert" data-ynew="${esc(S.lines[0])}">', line[0])
+        self.assertIn('openYnew(yn.getAttribute("data-ynew"))', self.js)
+
+    def steps(self):
+        return self.js[self.js.index("function openYnew(id){"):self.js.index("function closeYnew(){")]
+
+    def test_steps_link_opens_new_tab(self):
+        body = self.steps()
+        self.assertIn("const u=yNewUrl(id);if(!u)return;", body)
+        self.assertIn('href="${esc(safeUrl(u))}" target="_blank" rel="noopener">ヤフオクを開いて設定する</a>', body)
+        self.assertIn("esc(SOBA_BY_ID[id].jp)", body)
+
+    def test_steps_differ_between_wide_and_phone(self):
+        # ヤフオクの保存ボタンは、広い画面では左側、スマホでは少し下に動かすと上に出る
+        body = self.steps()
+        self.assertIn('<div class="ypc">ヤフオクの画面の<b>左側</b>にある<b>「検索条件を保存」</b>を押す${YSHOT}', body)
+        self.assertIn('<div class="ysp">ヤフオクの画面を<b>少し下に動かす</b>と、上に<b>「検索条件を保存」</b>が出るので押す${YSHOT}', body)
+        phone = self.html[self.html.index("@media(max-width:640px){"):]
+        self.assertIn(".ypc{display:none}\n  .ysp{display:block}", phone)
+
+    def test_steps_can_be_closed(self):
+        self.assertIn('if(t.id==="yx"||t.id==="yov"){closeYnew();return;}', self.js)
+        self.assertIn("closeDetail();closeYnew();", self.js)   # Escape
+        self.assertIn('||$("#yov").classList.contains("open")||', self.js)   # 開いている間は裏のページを止める
+
+    def test_heading_bar_stays_after_closing_steps(self):
+        # 開いている間の位置（0）を覚えると、閉じたときに「下へ送った」と見なされ、ボタンのある帯が隠れる
+        body = self.js[self.js.index("let lastY="):]
+        self.assertLess(body.index("if(lockedY!==null)return;"), body.index("lastY=y;"))
 
     def test_guide_explains_save_condition(self):
         # ボタンと欄の名前は、ヤフオクの今の画面と公式ヘルプ（H000005392）に合わせる
