@@ -471,13 +471,17 @@ const isNew=o=>!!o.first_seen&&Date.now()-o.first_seen*1000<3*3600e3;
 /* ── ラインの小さい写真に出す出品（docs/specs/006 の 3.1）：データを読み込んだときに1回選び、左の一覧と相場表で使う ── */
 let LINE_PICK={};
 /* 名前の一部が同じだけの、形の違う品（ダブルオープンハートなど）を外す言葉。ライン名そのものにある言葉は外さない */
-const SHAPE=/ダブル|トリプル|スリー|double|triple|[23二三]連|クロス|オリーブ|マルチ|ラリアット|オープンハート|ラビングハート|ビーンズ/g;
+const SHAPE=/ダブル|トリプル|スリー|double|triple|[23二三] ?連|クロス|オリーブ|マルチ|ラリアット|オープン ?ハート|ラビング ?ハート|ビーンズ/g;
 const SHAPE_OK={"grooved-ring":/ダブル|double/,"interlocking":/ダブル/,"interlocking-ring":/ダブル|[2二]連/,"interlocking-triple":/トリプル|スリー|triple|三連/,"triple-star":/triple|スリー/,"triple-loving-heart-ring":/triple|スリー|[3三]連/};   // そのラインではふつうの言い方
-const SHAPE_NG={"apple":/アップルハート/,"bean":/ハートビーンズ/,"full-heart":/ストライプ/,"loving-heart":/リボンモチーフ/,"teardrop":/オープンティアドロップ/,"initial":/カデナ|サークル|ディスク|ノーツ/,"interlocking":/ハート/,"open-leaf":/ハート/,
-  "atlas-ring":/オープンアトラス|グルーブド/,"narrow-ring":/トルク|ゲーリー/,"love-knot-ring":/フック(アンド|&)アイ/,"somerset-ring":/ハート/,"teardrop-ring":/オープンウェーブ/,"loving-heart-earrings":/クローバー|クアドリフォリオ/,"teardrop-hook-earrings":/エロンデイテッド/};   // そのラインだけで外す言葉
+const SHAPE_NG=[[/アップル/,/アップルハート/],[/ビーンズ/,/ハートビーンズ/],[/フルハート/,/ストライプ/],[/ラビングハート/,/リボンモチーフ|クローバー|クアドリフォリオ/],
+  [/ティアドロップ/,/オープンティアドロップ|オープンウェーブ|エロンデイテッド/],[/イニシャル/,/カデナ|サークル|ディスク|ノーツ/],[/インターロッキング/,/ハート/],[/オープンリーフ/,/ハート/],
+  [/アトラス/,/オープンアトラス|グルーブド/],[/ナロー/,/トルク|ゲーリー/],[/ラブノット/,/フック(アンド|&)アイ/],[/サマセット/,/ハート/]];   // [ライン名, そのラインだけで外す言葉]。カテゴリーが違っても同じ形なら同じ言葉で外す
+const SHAPE_SKIP=/レディース|ネックレス|(磨キ|シルバー(?= ?クロス ?(付|ツキ))) ?クロス/g;   // 後ろの言葉とつながって「スリー」に見える言葉と、お手入れ用の布
 function otherShape(o){
-  const id=o._soba.id, t=norm(nk(o.title)), jp=norm(o._soba.jp), ok=SHAPE_OK[id], ng=SHAPE_NG[id];
-  return !!(ng&&ng.test(t))||(t.match(SHAPE)||[]).some(w=>jp.indexOf(w)<0&&!(ok&&ok.test(w)));
+  const id=o._soba.id, t=norm(nk(o.title)), jp=norm(o._soba.jp), ok=SHAPE_OK[id];
+  if(SHAPE_NG.some(p=>p[0].test(jp)&&p[1].test(t)))return true;
+  const s=nk(o.title).split(/\s+/).map(norm).join(" ").replace(SHAPE_SKIP," ");   // 空白を残し、別々の言葉がつながって当たらないようにする
+  return (s.match(SHAPE)||[]).map(norm).some(w=>jp.indexOf(w)<0&&!(ok&&ok.test(w)));
 }
 function linePhotoOk(o){
   if(remain(o).ended||!o._soba||o._unsure||o._warn||!o.image)return false;

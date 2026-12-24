@@ -428,6 +428,19 @@ class IndexPrepBehaviorTest(unittest.TestCase):
             ("ラブノット フックアンドアイ リング", "ラブノット リング"),
             ("フック&アイ ラブノット リング", "ラブノット リング"),
             ("ラブノット フック&アイ リング", "ラブノット リング"),
+            # 同じ形の品は、カテゴリーが違うラインでも外す（ここから下は、作ったタイトルを含む）
+            ("ラビングハート クローバー ネックレス 四つ葉", "ラビングハート ネックレス"),
+            ("ラビングハート リング リボンモチーフ", "ラビングハート リング"),
+            ("オープンティアドロップ ピアス", "ティアドロップ ピアス"),
+            ("オープンティアドロップ リング", "ティアドロップ リング"),
+            ("フルハート ストライプ ピアス", "フルハート ピアス"),
+            ("ハートビーンズ ピアス", "ビーンズ ピアス"),
+            ("ラブノット フック&アイ ブレスレット", "ラブノット ブレスレット"),
+            # 空白で区切って書いた言葉と、付属の布ではない「クロス」は、今までどおり外す
+            ("ラビング ハート オープンハート ネックレス", "オープンハート ネックレス"),
+            ("オープンハート 2 連 ネックレス", "オープンハート ネックレス"),
+            ("ティアドロップ シルバークロス ネックレス", "ティアドロップ ネックレス"),
+            ("レディース スリー リーフ リング", "リーフ リング"),
         ]
         for bad, good in cases:
             b = self.item(1, pre + bad, 20000, bids=9, **img)
@@ -438,10 +451,15 @@ class IndexPrepBehaviorTest(unittest.TestCase):
                    "インフィニティ クロス ネックレス", "シグネチャー クロス リング", "トリプルラビングハート リング",
                    "1837 インターロッキング ダブルサークル ネックレス", "1837 インターロッキング リング 2連"):
             self.assertEqual(self.pick([self.item(1, pre + ok, 20000, **img)]), "x1", ok)
+        # 前後の言葉がつながって別の言葉に見えるだけのものと、お手入れ用の布は外さない
+        for ok in ("レディース リーフ リング", "レディースリーフリング", "ティアドロップ マイクロ スモール ネックレス",
+                   "ティアドロップ ネックレス シルバークロス付き", "ティアドロップ ネックレス 磨きクロス"):
+            self.assertEqual(self.pick([self.item(1, pre + ok, 20000, **img)]), "x1", ok)
 
     def test_line_shape_words_name_real_lines(self):
-        # ライン別の言葉の表の id は、相場表にあるものだけ（打ち間違いだと、黙って効かなくなるため）
-        self.assertEqual(self.run_js([], "Object.keys(SHAPE_OK).concat(Object.keys(SHAPE_NG)).filter(k=>!SOBA_BY_ID[k])"), [])
+        # ライン別の言葉の表が指すラインは、相場表にあるものだけ（打ち間違いだと、黙って効かなくなるため）
+        self.assertEqual(self.run_js([], "Object.keys(SHAPE_OK).filter(k=>!SOBA_BY_ID[k])"), [])
+        self.assertEqual(self.run_js([], "SHAPE_NG.filter(p=>!Object.values(SOBA_BY_ID).some(e=>p[0].test(norm(e.jp)))).map(p=>String(p[0]))"), [])
 
     def test_line_photo_order(self):
         img = {"image": "a.jpg"}
